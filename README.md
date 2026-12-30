@@ -70,12 +70,15 @@ Todos sob `/api`. 🔒 exige o header `Authorization: Bearer <token>`.
 | POST, PUT, DELETE | `/fornecedores`, `/fornecedores/{id}` 🔒 | `name`, `document` |
 | GET | `/despesas`, `/despesas/{id}` | Lista completa e detalhe |
 | GET | `/despesas/paginado` | `page`, `per_page`, `orgao_id`, `fornecedor_id`, `valor_min`, `valor_max` |
-| POST, PUT, DELETE | `/despesas`, `/despesas/{id}` 🔒 | `orgao_id`, `fornecedor_id`, `descricao`, `valor` |
+| POST, PUT, DELETE | `/despesas`, `/despesas/{id}` 🔒 | `orgao_id`, `fornecedor_id`, `descricao`, `valor`, `data_despesa` |
 | GET | `/despesas/{id}/comprovante` | Arquivo do comprovante |
 | POST, DELETE | `/despesas/{id}/comprovante` 🔒 | `file` (multipart) |
 | GET | `/despesas/total/orgao` | Total gasto por órgão |
 | GET | `/despesas/total/fornecedor` | Total gasto por fornecedor |
+| GET | `/despesas/total/mes` | Total gasto por mês (`mes` no formato `AAAA-MM`), só dos meses com despesa |
 
 Cada órgão tem uma `cor` da paleta do app e um `motivo`, a forma do azulejo (0 a 7). Sem `cor`, a API usa a menos usada. O `motivo` é sorteado pela API entre os que ainda não aparecem naquela cor, e só muda se a troca de cor causar repetição.
+
+`data_despesa` é o dia em que o gasto aconteceu, no formato `AAAA-MM-DD`. É obrigatória, não pode ser futura e define a ordem das listas e os totais por mês; `created_at` continua sendo só o momento do cadastro. As despesas que existiam antes desse campo receberam o dia do cadastro, no fuso de Brasília, e podem ser corrigidas pela edição.
 
 Erros trazem sempre `message` em português. Órgãos e fornecedores com despesas vinculadas não podem ser excluídos (`409`).

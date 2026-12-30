@@ -1,7 +1,10 @@
 <?php
 
 return [
+    'after_or_equal' => 'O campo :attribute deve ser :date ou depois.',
+    'before_or_equal' => 'O campo :attribute não pode ser uma data futura.',
     'between' => ['numeric' => 'O campo :attribute deve estar entre :min e :max.'],
+    'date_format' => 'O campo :attribute deve ser uma data no formato AAAA-MM-DD.',
     'decimal' => 'O campo :attribute deve ser um número com até duas casas decimais.',
     'email' => 'Informe um e-mail válido.',
     'exists' => 'O registro informado em :attribute não existe.',
@@ -21,6 +24,7 @@ return [
     'uploaded' => 'Não foi possível enviar o arquivo. O limite é de 5 MB.',
 
     'attributes' => [
+        'data_despesa' => 'data da despesa',
         'descricao' => 'descrição',
         'document' => 'documento',
         'email' => 'e-mail',

@@ -59,17 +59,15 @@ class DemoSeeder extends Seeder
 
             for ($i = 0; $i < 12; $i++) {
                 [$descricao, $minimo, $maximo] = $itens[$i % count($itens)];
-                $data = now()->subDays($sorteio->getInt(1, 360));
+                $data = today(Despesa::FUSO)->subDays($sorteio->getInt(1, 360));
 
-                $despesa = new Despesa([
+                Despesa::create([
                     'orgao_id' => $orgaos[$sorteio->getInt(0, count($orgaos) - 1)]->id,
                     'fornecedor_id' => $fornecedor->id,
                     'descricao' => $descricao,
                     'valor' => number_format($sorteio->getInt($minimo * 100, $maximo * 100) / 100, 2, '.', ''),
+                    'data_despesa' => $data->toDateString(),
                 ]);
-                $despesa->created_at = $data;
-                $despesa->updated_at = $data;
-                $despesa->save();
             }
         }
     }

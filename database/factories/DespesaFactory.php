@@ -17,6 +17,7 @@ class DespesaFactory extends Factory
             'fornecedor_id' => Fornecedor::factory(),
             'descricao' => 'Compra '.fake()->numerify('####'),
             'valor' => fake()->randomFloat(2, 1, 50000),
+            'data_despesa' => today(Despesa::FUSO)->toDateString(),
         ];
     }
 }

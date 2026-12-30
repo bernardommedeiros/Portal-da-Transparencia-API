@@ -13,13 +13,22 @@ class Despesa extends Model
     /** @use HasFactory<DespesaFactory> */
     use HasFactory;
 
-    protected $fillable = ['orgao_id', 'fornecedor_id', 'descricao', 'valor'];
+    /** Fuso em que se decide que dia é hoje; o banco guarda horários em UTC. */
+    public const FUSO = 'America/Sao_Paulo';
+
+    protected $fillable = ['orgao_id', 'fornecedor_id', 'descricao', 'valor', 'data_despesa'];
 
     protected $attributes = ['comprovante_path' => null, 'comprovante_mime' => null];
 
     protected function casts(): array
     {
-        return ['orgao_id' => 'integer', 'fornecedor_id' => 'integer', 'valor' => 'decimal:2'];
+        return [
+            'orgao_id' => 'integer',
+            'fornecedor_id' => 'integer',
+            'valor' => 'decimal:2',
+            // Sem hora nem fuso no JSON: com eles, o dia 1º viraria o mês anterior no Brasil.
+            'data_despesa' => 'date:Y-m-d',
+        ];
     }
 
     public function orgao(): BelongsTo
@@ -30,6 +39,12 @@ class Despesa extends Model
     public function fornecedor(): BelongsTo
     {
         return $this->belongsTo(Fornecedor::class);
+    }
+
+    /** Da mais nova para a mais antiga, pela data do gasto; no mesmo dia, a última cadastrada vem antes. */
+    public function scopeRecentes(Builder $query): void
+    {
+        $query->orderByDesc('data_despesa')->orderByDesc('id');
     }
 
     /** @param array<string, mixed> $filtros */

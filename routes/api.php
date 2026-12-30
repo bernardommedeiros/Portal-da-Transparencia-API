@@ -20,6 +20,7 @@ Route::middleware('throttle:120,1')->group(function () {
     // Consulta pública
     Route::get('despesas/total/orgao', [DashboardController::class, 'totalPorOrgao']);
     Route::get('despesas/total/fornecedor', [DashboardController::class, 'totalPorFornecedor']);
+    Route::get('despesas/total/mes', [DashboardController::class, 'totalPorMes']);
 
     Route::get('orgaos/paginado', [OrgaoController::class, 'paginated']);
     Route::get('fornecedores/paginado', [FornecedorController::class, 'paginated']);
