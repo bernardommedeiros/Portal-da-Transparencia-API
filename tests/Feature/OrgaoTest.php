@@ -57,3 +57,59 @@ it('não exclui órgão com despesas', function () {
 it('responde 404 em português, inclusive para ids fora do limite', function (string $id) {
     $this->getJson("/api/orgaos/{$id}")->assertNotFound()->assertExactJson(['message' => 'Registro não encontrado.']);
 })->with(['999', '99999999999999999999999', 'abc']);
+
+it('grava a cor escolhida e a devolve também nas despesas', function () {
+    comoGestor();
+
+    $id = $this->postJson('/api/orgaos', ['name' => 'Secretaria de Esportes', 'cor' => 5])
+        ->assertCreated()
+        ->assertJsonPath('cor', 5)
+        ->json('id');
+    Despesa::factory()->create(['orgao_id' => $id]);
+
+    $this->getJson('/api/despesas')->assertOk()->assertJsonPath('0.orgao.cor', 5);
+});
+
+it('recusa cor fora da paleta', function (mixed $cor) {
+    comoGestor();
+
+    $this->postJson('/api/orgaos', ['name' => 'Secretaria de Esportes', 'cor' => $cor])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('cor');
+})->with([0, 9, 'azul', null]);
+
+it('sorteia formas diferentes para os oito primeiros órgãos da mesma cor', function () {
+    $motivos = Orgao::factory()->count(8)->create(['cor' => 3])->pluck('motivo');
+
+    expect($motivos->unique())->toHaveCount(8)
+        ->and(Orgao::factory()->create(['cor' => 3])->motivo)->toBeBetween(0, 7);
+});
+
+it('usa a cor menos usada quando nenhuma é informada', function () {
+    foreach (range(1, 7) as $cor) {
+        Orgao::factory()->create(['cor' => $cor]);
+    }
+
+    expect(Orgao::factory()->create()->cor)->toBe(8);
+});
+
+it('ao trocar de cor, só troca a forma se ela já estiver em uso', function () {
+    Orgao::factory()->create(['cor' => 1, 'motivo' => 4]);
+    $livre = Orgao::factory()->create(['cor' => 2, 'motivo' => 6]);
+    $repetido = Orgao::factory()->create(['cor' => 3, 'motivo' => 4]);
+    comoGestor();
+
+    $this->putJson("/api/orgaos/{$livre->id}", ['name' => $livre->name, 'cor' => 1])->assertOk()->assertJsonPath('motivo', 6);
+    $this->putJson("/api/orgaos/{$repetido->id}", ['name' => $repetido->name, 'cor' => 1])->assertOk();
+
+    expect($repetido->fresh()->motivo)->not->toBe(4)->not->toBe(6);
+});
+
+it('não muda a cor nem a forma quando só o nome é editado', function () {
+    $orgao = Orgao::factory()->create(['cor' => 2, 'motivo' => 6]);
+    comoGestor();
+
+    $this->putJson("/api/orgaos/{$orgao->id}", ['name' => 'Outro nome'])
+        ->assertOk()
+        ->assertJson(['cor' => 2, 'motivo' => 6]);
+});
