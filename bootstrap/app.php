@@ -1,13 +1,10 @@
 <?php
 
-use Illuminate\Auth\AuthenticationException;
+use App\Exceptions\RespostasDeErro;
+use App\Http\Middleware\CabecalhosDeSeguranca;
+use App\Http\Middleware\RecusarTextoInvalido;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Exceptions\PostTooLargeException;
-use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,23 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => null);
+        $middleware->append(CabecalhosDeSeguranca::class);
+        $middleware->api(append: RecusarTextoInvalido::class);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
-
-        // O app exibe "message" diretamente ao usuário, então as mensagens saem em português.
-        $exceptions->render(fn (AuthenticationException $e) => response()->json(
-            ['message' => 'Faça login para realizar esta ação.'], 401,
-        ));
-        $exceptions->render(fn (NotFoundHttpException $e) => response()->json(
-            ['message' => 'Registro não encontrado.'], 404,
-        ));
-        $exceptions->render(fn (PostTooLargeException $e) => response()->json(
-            ['message' => 'O arquivo é grande demais para ser enviado.'], 413,
-        ));
-        $exceptions->render(fn (TooManyRequestsHttpException $e) => response()->json(
-            ['message' => 'Muitas requisições. Aguarde um momento e tente novamente.'], 429, $e->getHeaders(),
-        ));
-    })->create();
+    ->withExceptions(RespostasDeErro::registrar(...))
+    ->create();

@@ -2,53 +2,55 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\BuscaRequest;
 use App\Http\Requests\OrgaoRequest;
-use App\Http\Requests\PaginacaoRequest;
+use App\Http\Resources\OrgaoResource;
 use App\Models\Orgao;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
 class OrgaoController extends Controller
 {
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return Orgao::orderBy('name')->get();
+        return OrgaoResource::collection(Orgao::orderBy('name')->orderBy('id')->get());
     }
 
-    public function paginated(PaginacaoRequest $request): LengthAwarePaginator
+    public function paginated(BuscaRequest $request): LengthAwarePaginator
     {
         return Orgao::query()
-            ->when($request->validated('search'), fn (Builder $q, string $termo) => $q->whereLike('name', "%{$termo}%"))
+            ->pesquisar($request->validated('search'))
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate($request->porPagina())
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Orgao $orgao) => new OrgaoResource($orgao));
     }
 
-    public function show(Orgao $orgao): Orgao
+    public function show(Orgao $orgao): OrgaoResource
     {
-        return $orgao;
+        return new OrgaoResource($orgao);
     }
 
     public function store(OrgaoRequest $request): JsonResponse
     {
-        return response()->json(Orgao::create($request->validated()), 201);
+        return OrgaoResource::make(Orgao::create($request->validated()))
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function update(OrgaoRequest $request, Orgao $orgao): Orgao
+    public function update(OrgaoRequest $request, Orgao $orgao): OrgaoResource
     {
         $orgao->update($request->validated());
 
-        return $orgao;
+        return new OrgaoResource($orgao);
     }
 
-    public function destroy(Orgao $orgao): Response|JsonResponse
+    public function destroy(Orgao $orgao): Response
     {
-        if ($orgao->despesas()->exists()) {
-            return response()->json(['message' => 'Este órgão possui despesas vinculadas e não pode ser excluído.'], 409);
-        }
+        abort_if($orgao->despesas()->exists(), 409, 'Este órgão possui despesas vinculadas e não pode ser excluído.');
 
         $orgao->delete();
 

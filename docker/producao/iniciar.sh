@@ -23,6 +23,9 @@ if [ "${MIGRAR_AO_INICIAR:-true}" = "true" ]; then
     done
 fi
 
+# Monta a documentação uma vez só, em vez de a cada visita. Sem ela a API funciona, então não impede o início.
+php artisan scramble:cache || echo "A documentação será montada a cada visita." >&2
+
 if [ "${CRIAR_DADOS_DEMO:-false}" = "true" ]; then
     if [ -z "$ADMIN_PASSWORD" ]; then
         echo "Defina ADMIN_PASSWORD antes de criar os dados de demonstração." >&2

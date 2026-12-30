@@ -86,8 +86,8 @@ it('põe um gasto antigo cadastrado hoje no mês em que ele aconteceu', function
     $this->getJson('/api/despesas')->assertJsonPath('0.id', $recente->id)->assertJsonPath('2.id', $antigo);
     $this->getJson('/api/despesas/paginado')->assertJsonPath('data.0.id', $recente->id)->assertJsonPath('data.2.id', $antigo);
     $this->getJson('/api/despesas/total/mes')->assertOk()->assertExactJson([
-        ['mes' => '2024-03', 'total' => 120.75],
-        ['mes' => '2025-06', 'total' => 10],
+        ['mes' => '2024-03', 'total' => 120.75, 'quantidade' => 2],
+        ['mes' => '2025-06', 'total' => 10, 'quantidade' => 1],
     ]);
 });
 
@@ -118,4 +118,54 @@ it('gera dados de demonstração válidos e não duplica', function () {
 
     expect(Despesa::count())->toBe(120)->and(Orgao::count())->toBe(8);
     Fornecedor::all()->each(fn ($f) => expect(Documento::valido($f->document))->toBeTrue());
+});
+
+it('busca em descrição, órgão e fornecedor, exigindo todas as palavras', function () {
+    $saude = Orgao::factory()->create(['name' => 'Secretaria de Saúde']);
+    $med = Fornecedor::factory()->create(['name' => 'MedVida', 'document' => '11222333000181']);
+    $alvo = Despesa::factory()->for($saude)->for($med)->create(['descricao' => 'Medicação básica']);
+    Despesa::factory()->for($saude)->create(['descricao' => 'Desconto de 50%']);
+
+    $achados = fn (string $busca) => $this->getJson('/api/despesas/paginado?search='.urlencode($busca))->assertOk()->json('data.*.id');
+
+    expect($achados('medicacao'))->toBe([$alvo->id])
+        ->and($achados('  MEDICAÇÃO   saude medvida '))->toBe([$alvo->id])
+        ->and($achados('11.222.333/0001-81'))->toBe([$alvo->id])
+        ->and($achados('11222333'))->toBe([$alvo->id])
+        ->and($achados('medicacao educacao'))->toBe([])
+        ->and($achados('saúde'))->toHaveCount(2)
+        ->and($achados('0%'))->toHaveCount(1);
+});
+
+it('filtra por período e comprovante e ordena', function () {
+    $a = Despesa::factory()->create(['valor' => 300, 'data_despesa' => '2025-01-31']);
+    $b = Despesa::factory()->create(['valor' => 100, 'data_despesa' => '2025-02-01']);
+    $c = Despesa::factory()->create(['valor' => 200, 'data_despesa' => '2025-02-28']);
+    $b->forceFill(['comprovante_path' => 'comprovantes/x.pdf', 'comprovante_mime' => 'application/pdf'])->save();
+
+    $ids = fn (string $filtro) => $this->getJson("/api/despesas/paginado?{$filtro}")->assertOk()->json('data.*.id');
+
+    expect($ids('data_inicio=2025-02-01&data_fim=2025-02-28'))->toBe([$c->id, $b->id])
+        ->and($ids('data_fim=2025-01-31'))->toBe([$a->id])
+        ->and($ids('comprovante=sim'))->toBe([$b->id])
+        ->and($ids('comprovante=nao'))->toBe([$c->id, $a->id])
+        ->and($ids('ordem=antiga'))->toBe([$a->id, $b->id, $c->id])
+        ->and($ids('ordem=maior'))->toBe([$a->id, $c->id, $b->id])
+        ->and($ids('ordem=menor'))->toBe([$b->id, $c->id, $a->id]);
+
+    foreach (['ordem=nome', 'comprovante=talvez', 'data_inicio=01/02/2025', 'valor_min=-1'] as $invalido) {
+        $this->getJson("/api/despesas/paginado?{$invalido}")->assertUnprocessable();
+    }
+});
+
+it('aplica os filtros aos totais', function () {
+    Despesa::factory()->create(['valor' => 100.10, 'data_despesa' => '2025-01-10']);
+    $alvo = Despesa::factory()->create(['valor' => 50.20, 'data_despesa' => '2025-02-10']);
+
+    $this->getJson('/api/despesas/total')->assertExactJson(['total' => 150.3, 'quantidade' => 2]);
+    $this->getJson('/api/despesas/total?data_inicio=2025-02-01')->assertExactJson(['total' => 50.2, 'quantidade' => 1]);
+    $this->getJson('/api/despesas/total?valor_min=1000')->assertExactJson(['total' => 0, 'quantidade' => 0]);
+    $this->getJson('/api/despesas/total/orgao?data_inicio=2025-02-01')->assertJsonCount(1)
+        ->assertJsonPath('0.orgao.id', $alvo->orgao_id)->assertJsonPath('0.quantidade', 1);
+    $this->getJson('/api/despesas/total/mes?data_inicio=2025-02-01')->assertJsonCount(1)->assertJsonPath('0.mes', '2025-02');
 });

@@ -11,7 +11,6 @@ class PaginacaoRequest extends FormRequest
         return [
             'page' => ['nullable', 'integer', 'between:1,1000000'],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
-            'search' => ['nullable', 'string', 'max:255'],
         ];
     }
 

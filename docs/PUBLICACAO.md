@@ -109,8 +109,11 @@ Logo depois, tente entrar no app por outra rede, como a do celular. Se aparecer 
 
 Por fim, entre no app como gestor, anexe um comprovante, publique a API de novo e veja se ele continua abrindo.
 
+A documentação da API fica em `/docs/api`, aberta ao público.
+
 ## Se algo der errado
 
+- **Esqueceu a senha do gestor:** no terminal do serviço, rode `php artisan gestor:definir seu@email.com`.
 - **A API não inicia:** o log diz qual variável falta ou por que o banco não respondeu.
 - **O app diz que não conseguiu falar com o servidor:** confira `VITE_API_URL` e `CORS_ALLOWED_ORIGINS`.
 - **Erro ao anexar comprovante:** confira as variáveis `AWS_*`.

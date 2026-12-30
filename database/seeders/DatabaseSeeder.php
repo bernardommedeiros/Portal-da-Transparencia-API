@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
     {
         $email = config('app.admin.email');
 
-        if (User::where('email', $email)->exists()) {
+        if (User::comEmail($email)->exists()) {
             return;
         }
 

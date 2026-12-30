@@ -20,6 +20,27 @@ function htmlComoPdf(): UploadedFile
     return new UploadedFile($caminho, 'x.pdf', 'application/pdf', test: true);
 }
 
+/** JPEG de 40x20 com orientação 6, fabricante e um bloco XMP, mais dados depois do fim da imagem. */
+function fotoComLocalizacao(): string
+{
+    ob_start();
+    imagejpeg(imagecreatetruecolor(40, 20));
+    $jpeg = ob_get_clean();
+
+    $fabricante = "APARELHO-SECRETO\0";
+    $exif = "Exif\0\0II*\0".pack('Vv', 8, 2)
+        .pack('vvVV', 0x010F, 2, strlen($fabricante), 38)
+        .pack('vvVvv', 0x0112, 3, 1, 6, 0)
+        .pack('V', 0).$fabricante;
+    $xmp = "http://ns.adobe.com/xap/1.0/\0<GPS-SECRETO/>";
+    $bloco = fn (string $dados) => "\xFF\xE1".pack('n', strlen($dados) + 2).$dados;
+
+    $caminho = tempnam(sys_get_temp_dir(), 'comprovante');
+    file_put_contents($caminho, substr($jpeg, 0, 2).$bloco($exif).$bloco($xmp).substr($jpeg, 2).'ANEXO-SECRETO');
+
+    return $caminho;
+}
+
 it('envia, exibe, substitui e remove', function () {
     comoGestor();
     $despesa = Despesa::factory()->create();
@@ -60,3 +81,38 @@ it('recusa tipo ou tamanho não permitido', function (Closure $arquivo) {
     'HTML disfarçado de PDF' => [fn () => htmlComoPdf()],
     'maior que 5 MB' => [fn () => UploadedFile::fake()->create('g.pdf', 5121, 'application/pdf')],
 ]);
+
+it('publica a foto sem localização nem dados do aparelho, mantendo a orientação', function () {
+    comoGestor();
+    $despesa = Despesa::factory()->create();
+    $rota = "/api/despesas/{$despesa->id}/comprovante";
+
+    $this->post($rota, ['file' => new UploadedFile(fotoComLocalizacao(), 'foto.jpg', 'image/jpeg', test: true)])->assertCreated();
+    $publicada = $this->get($rota)->assertOk()->streamedContent();
+
+    expect($publicada)->not->toContain('APARELHO-SECRETO')->not->toContain('GPS-SECRETO')->not->toContain('ANEXO-SECRETO');
+    $exif = exif_read_data('data://image/jpeg;base64,'.base64_encode($publicada));
+    expect($exif['Orientation'])->toBe(6)->and($exif)->not->toHaveKey('Make');
+    expect(imagesx(imagecreatefromstring($publicada)))->toBe(40);
+});
+
+it('recusa imagem corrompida', function () {
+    comoGestor();
+    $despesa = Despesa::factory()->create();
+    $caminho = tempnam(sys_get_temp_dir(), 'comprovante');
+    file_put_contents($caminho, substr(file_get_contents(fotoComLocalizacao()), 0, 60));
+
+    $this->post("/api/despesas/{$despesa->id}/comprovante", ['file' => new UploadedFile($caminho, 'foto.jpg', 'image/jpeg', test: true)], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonPath('message', 'A imagem está corrompida. Envie outro arquivo.');
+    expect(Storage::allFiles())->toBe([]);
+});
+
+it('não deixa arquivo sem dono quando a gravação falha', function () {
+    comoGestor();
+    $despesa = Despesa::factory()->create();
+    Despesa::updating(fn () => throw new RuntimeException('falhou'));
+
+    $this->post("/api/despesas/{$despesa->id}/comprovante", ['file' => pdf()])->assertInternalServerError();
+
+    expect(Storage::allFiles())->toBe([]);
+});

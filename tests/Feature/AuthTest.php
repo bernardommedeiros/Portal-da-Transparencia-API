@@ -4,6 +4,7 @@ use App\Models\Despesa;
 use App\Models\Fornecedor;
 use App\Models\Orgao;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 it('faz login, consulta o usuário e invalida o token no logout', function () {
     $user = User::factory()->create(['password' => 'segredo123']);
@@ -71,3 +72,68 @@ it('exige login em todas as rotas de escrita', function (string $metodo, string 
     ['POST', 'despesas'], ['PUT', 'despesas/{d}'], ['DELETE', 'despesas/{d}'],
     ['POST', 'despesas/{d}/comprovante'], ['DELETE', 'despesas/{d}/comprovante'],
 ]);
+
+it('aceita o e-mail com maiúsculas, como o teclado do celular escreve', function () {
+    User::factory()->create(['email' => 'Gestor@Example.com', 'password' => 'segredo123']);
+
+    $this->postJson('/api/login', ['email' => 'GESTOR@example.com', 'password' => 'segredo123'])
+        ->assertOk()->assertJsonPath('user.email', 'gestor@example.com');
+});
+
+it('confere uma senha mesmo quando o e-mail não existe', function () {
+    Hash::spy();
+
+    $this->postJson('/api/login', ['email' => 'ninguem@example.com', 'password' => 'x'])->assertUnauthorized();
+
+    Hash::shouldHaveReceived('make')->once();
+});
+
+it('apaga os tokens vencidos ao entrar', function () {
+    $user = User::factory()->create(['password' => 'segredo123']);
+    $user->createToken('app');
+    $this->travel(config('sanctum.expiration') + 1)->minutes();
+
+    $this->postJson('/api/login', ['email' => $user->email, 'password' => 'segredo123'])->assertOk();
+
+    expect($user->tokens()->count())->toBe(1);
+});
+
+it('troca a senha e encerra só as outras sessões', function () {
+    $user = User::factory()->create(['password' => 'senha-antiga']);
+    $atual = $user->createToken('app')->plainTextToken;
+    $user->createToken('outro aparelho');
+
+    $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'errada', 'password' => 'senha-nova-1'])
+        ->assertUnprocessable()->assertJsonPath('message', 'A senha atual está incorreta.');
+    $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => 'curta'])
+        ->assertUnprocessable()->assertJsonValidationErrorFor('password');
+    $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => 'senha-nova-1'])
+        ->assertNoContent();
+
+    expect($user->tokens()->count())->toBe(1);
+    $this->app['auth']->forgetGuards();
+    $this->withToken($atual)->getJson('/api/me')->assertOk();
+    $this->postJson('/api/login', ['email' => $user->email, 'password' => 'senha-antiga'])->assertUnauthorized();
+    $this->postJson('/api/login', ['email' => $user->email, 'password' => 'senha-nova-1'])->assertOk();
+});
+
+it('cria o gestor pelo terminal e depois redefine a senha', function () {
+    $this->artisan('gestor:definir', ['email' => 'Ana@example.com', '--nome' => 'Ana'])
+        ->expectsQuestion('Senha (vazio para gerar uma)', 'primeira-senha')
+        ->doesntExpectOutputToContain('primeira-senha')
+        ->assertSuccessful();
+    $ana = User::sole();
+    $ana->createToken('app');
+
+    $this->artisan('gestor:definir', ['email' => 'ana@example.com'])
+        ->expectsQuestion('Senha (vazio para gerar uma)', '')
+        ->expectsOutputToContain('Senha: ')
+        ->assertSuccessful();
+    $this->artisan('gestor:definir', ['email' => 'ana@example.com'])
+        ->expectsQuestion('Senha (vazio para gerar uma)', 'curta')
+        ->assertFailed();
+
+    expect(User::count())->toBe(1)
+        ->and(Hash::check('primeira-senha', $ana->fresh()->password))->toBeFalse()
+        ->and($ana->tokens()->count())->toBe(0);
+});

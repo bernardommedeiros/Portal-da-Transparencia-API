@@ -2,22 +2,38 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
+use App\Models\Concerns\Pesquisavel;
 use App\Support\Documento;
+use App\Support\Texto;
 use Database\Factories\FornecedorFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property string $document */
 class Fornecedor extends Model
 {
     /** @use HasFactory<FornecedorFactory> */
-    use HasFactory;
+    use Auditavel, HasFactory, Pesquisavel;
 
     protected $table = 'fornecedores';
 
     protected $fillable = ['name', 'document'];
 
+    protected function procurarPalavra(Builder $query, string $palavra): void
+    {
+        self::ouContem($query, 'name', $palavra);
+
+        // Uma palavra só de pontuação ficaria vazia sem a máscara, e vazio está em todo documento.
+        if (($documento = Documento::normalizar($palavra)) !== '') {
+            $query->orWhereRaw("document LIKE ? ESCAPE '!'", [Texto::contendo($documento)]);
+        }
+    }
+
+    /** @return HasMany<Despesa, $this> */
     public function despesas(): HasMany
     {
         return $this->hasMany(Despesa::class);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ComprovanteController;
 use App\Http\Controllers\DashboardController;
@@ -17,24 +18,31 @@ Route::pattern('despesa', '[0-9]{1,18}');
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
 
 Route::middleware('throttle:120,1')->group(function () {
-    // Consulta pública
-    Route::get('despesas/total/orgao', [DashboardController::class, 'totalPorOrgao']);
-    Route::get('despesas/total/fornecedor', [DashboardController::class, 'totalPorFornecedor']);
-    Route::get('despesas/total/mes', [DashboardController::class, 'totalPorMes']);
-
-    Route::get('orgaos/paginado', [OrgaoController::class, 'paginated']);
-    Route::get('fornecedores/paginado', [FornecedorController::class, 'paginated']);
-    Route::get('despesas/paginado', [DespesaController::class, 'paginated']);
-
-    Route::apiResource('orgaos', OrgaoController::class)->only(['index', 'show'])->parameters(['orgaos' => 'orgao']);
-    Route::apiResource('fornecedores', FornecedorController::class)->only(['index', 'show'])->parameters(['fornecedores' => 'fornecedor']);
-    Route::apiResource('despesas', DespesaController::class)->only(['index', 'show'])->parameters(['despesas' => 'despesa']);
     Route::get('despesas/{despesa}/comprovante', [ComprovanteController::class, 'show']);
+
+    // Consulta pública. Com o ETag, quem já tem a resposta atual recebe só um 304.
+    Route::middleware('cache.headers:private;no_cache;etag')->group(function () {
+        Route::get('despesas/total', [DashboardController::class, 'total']);
+        Route::get('despesas/total/orgao', [DashboardController::class, 'totalPorOrgao']);
+        Route::get('despesas/total/fornecedor', [DashboardController::class, 'totalPorFornecedor']);
+        Route::get('despesas/total/mes', [DashboardController::class, 'totalPorMes']);
+
+        Route::get('orgaos/paginado', [OrgaoController::class, 'paginated']);
+        Route::get('fornecedores/paginado', [FornecedorController::class, 'paginated']);
+        Route::get('despesas/paginado', [DespesaController::class, 'paginated']);
+
+        Route::apiResource('orgaos', OrgaoController::class)->only(['index', 'show'])->parameters(['orgaos' => 'orgao']);
+        Route::apiResource('fornecedores', FornecedorController::class)->only(['index', 'show'])->parameters(['fornecedores' => 'fornecedor']);
+        Route::apiResource('despesas', DespesaController::class)->only(['index', 'show'])->parameters(['despesas' => 'despesa']);
+    });
 
     // Gestão
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
+        Route::put('me/senha', [AuthController::class, 'trocarSenha'])->middleware('throttle:5,1,senha');
         Route::post('logout', [AuthController::class, 'logout']);
+
+        Route::get('auditoria', [AuditoriaController::class, 'index']);
 
         Route::apiResource('orgaos', OrgaoController::class)->except(['index', 'show'])->parameters(['orgaos' => 'orgao']);
         Route::apiResource('fornecedores', FornecedorController::class)->except(['index', 'show'])->parameters(['fornecedores' => 'fornecedor']);

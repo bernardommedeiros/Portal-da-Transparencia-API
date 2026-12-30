@@ -113,3 +113,9 @@ it('não muda a cor nem a forma quando só o nome é editado', function () {
         ->assertOk()
         ->assertJson(['cor' => 2, 'motivo' => 6]);
 });
+
+it('busca sem diferenciar acentos', function (string $busca) {
+    Orgao::factory()->create(['name' => 'Secretaria de Educação']);
+
+    $this->getJson('/api/orgaos/paginado?search='.urlencode($busca))->assertOk()->assertJsonPath('total', 1);
+})->with(['educacao', 'EDUCAÇÃO', 'educação secretaria']);

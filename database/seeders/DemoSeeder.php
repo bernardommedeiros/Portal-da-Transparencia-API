@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Despesa;
 use App\Models\Fornecedor;
 use App\Models\Orgao;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -14,6 +15,9 @@ use Random\Randomizer;
  */
 class DemoSeeder extends Seeder
 {
+    // Dado de demonstração não é alteração de ninguém: fica fora da auditoria.
+    use WithoutModelEvents;
+
     private const ORGAOS = [
         'Secretaria de Saúde',
         'Secretaria de Educação',

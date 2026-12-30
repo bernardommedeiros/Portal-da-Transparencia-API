@@ -2,59 +2,55 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\BuscaRequest;
 use App\Http\Requests\FornecedorRequest;
-use App\Http\Requests\PaginacaoRequest;
+use App\Http\Resources\FornecedorResource;
 use App\Models\Fornecedor;
-use App\Support\Documento;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
 class FornecedorController extends Controller
 {
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return Fornecedor::orderBy('name')->orderBy('id')->get();
+        return FornecedorResource::collection(Fornecedor::orderBy('name')->orderBy('id')->get());
     }
 
-    public function paginated(PaginacaoRequest $request): LengthAwarePaginator
+    public function paginated(BuscaRequest $request): LengthAwarePaginator
     {
         return Fornecedor::query()
-            ->when($request->validated('search'), fn (Builder $q, string $termo) => $q->where(
-                fn (Builder $q) => $q
-                    ->whereLike('name', "%{$termo}%")
-                    ->orWhereLike('document', '%'.Documento::normalizar($termo).'%'),
-            ))
+            ->pesquisar($request->validated('search'))
             ->orderBy('name')
             ->orderBy('id')
             ->paginate($request->porPagina())
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Fornecedor $fornecedor) => new FornecedorResource($fornecedor));
     }
 
-    public function show(Fornecedor $fornecedor): Fornecedor
+    public function show(Fornecedor $fornecedor): FornecedorResource
     {
-        return $fornecedor;
+        return new FornecedorResource($fornecedor);
     }
 
     public function store(FornecedorRequest $request): JsonResponse
     {
-        return response()->json(Fornecedor::create($request->validated()), 201);
+        return FornecedorResource::make(Fornecedor::create($request->validated()))
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function update(FornecedorRequest $request, Fornecedor $fornecedor): Fornecedor
+    public function update(FornecedorRequest $request, Fornecedor $fornecedor): FornecedorResource
     {
         $fornecedor->update($request->validated());
 
-        return $fornecedor;
+        return new FornecedorResource($fornecedor);
     }
 
-    public function destroy(Fornecedor $fornecedor): Response|JsonResponse
+    public function destroy(Fornecedor $fornecedor): Response
     {
-        if ($fornecedor->despesas()->exists()) {
-            return response()->json(['message' => 'Este fornecedor possui despesas vinculadas e não pode ser excluído.'], 409);
-        }
+        abort_if($fornecedor->despesas()->exists(), 409, 'Este fornecedor possui despesas vinculadas e não pode ser excluído.');
 
         $fornecedor->delete();
 

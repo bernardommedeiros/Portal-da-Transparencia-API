@@ -2,16 +2,23 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
+use App\Models\Concerns\Pesquisavel;
 use Database\Factories\OrgaoFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Arr;
 
+/**
+ * @property int|null $cor
+ * @property int|null $motivo
+ */
 class Orgao extends Model
 {
     /** @use HasFactory<OrgaoFactory> */
-    use HasFactory;
+    use Auditavel, HasFactory, Pesquisavel;
 
     protected $table = 'orgaos';
 
@@ -56,6 +63,12 @@ class Orgao extends Model
         return Arr::random(array_keys($usos, min($usos), true));
     }
 
+    protected function procurarPalavra(Builder $query, string $palavra): void
+    {
+        self::ouContem($query, 'name', $palavra);
+    }
+
+    /** @return HasMany<Despesa, $this> */
     public function despesas(): HasMany
     {
         return $this->hasMany(Despesa::class);

@@ -3,54 +3,54 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DespesaRequest;
-use App\Http\Requests\FiltroDespesaRequest;
+use App\Http\Requests\ListaDespesaRequest;
+use App\Http\Resources\DespesaResource;
 use App\Models\Despesa;
+use App\Services\Comprovantes;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Storage;
 
 class DespesaController extends Controller
 {
-    public function index(): Collection
+    public function index(): AnonymousResourceCollection
     {
-        return Despesa::with(['orgao', 'fornecedor'])->recentes()->get();
+        return DespesaResource::collection(Despesa::with(Despesa::RELACOES)->ordenar('recente')->get());
     }
 
-    public function paginated(FiltroDespesaRequest $request): LengthAwarePaginator
+    public function paginated(ListaDespesaRequest $request): LengthAwarePaginator
     {
-        return Despesa::with(['orgao', 'fornecedor'])
+        return Despesa::with(Despesa::RELACOES)
             ->filtrar($request->validated())
-            ->recentes()
+            ->ordenar($request->validated('ordem') ?? 'recente')
             ->paginate($request->porPagina())
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Despesa $despesa) => new DespesaResource($despesa));
     }
 
-    public function show(Despesa $despesa): Despesa
+    public function show(Despesa $despesa): DespesaResource
     {
-        return $despesa->load(['orgao', 'fornecedor']);
+        return new DespesaResource($despesa->load(Despesa::RELACOES));
     }
 
     public function store(DespesaRequest $request): JsonResponse
     {
-        return response()->json(Despesa::create($request->validated())->load(['orgao', 'fornecedor']), 201);
+        return DespesaResource::make(Despesa::create($request->validated())->load(Despesa::RELACOES))
+            ->response()
+            ->setStatusCode(201);
     }
 
-    public function update(DespesaRequest $request, Despesa $despesa): Despesa
+    public function update(DespesaRequest $request, Despesa $despesa): DespesaResource
     {
         $despesa->update($request->validated());
 
-        return $despesa->load(['orgao', 'fornecedor']);
+        return new DespesaResource($despesa->load(Despesa::RELACOES));
     }
 
-    public function destroy(Despesa $despesa): Response
+    public function destroy(Despesa $despesa, Comprovantes $comprovantes): Response
     {
-        $despesa->delete();
-
-        if ($despesa->comprovante_path) {
-            Storage::delete($despesa->comprovante_path);
-        }
+        $comprovantes->excluirDespesa($despesa);
 
         return response()->noContent();
     }

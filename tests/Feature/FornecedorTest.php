@@ -46,3 +46,9 @@ it('exclui só quando não há despesas', function () {
     $this->deleteJson("/api/fornecedores/{$livre->id}")->assertNoContent();
     $this->deleteJson("/api/fornecedores/{$despesa->fornecedor_id}")->assertConflict();
 });
+
+it('trata curingas e pontuação da busca como texto', function (string $busca) {
+    Fornecedor::factory(3)->create(['name' => 'Alfa']);
+
+    $this->getJson('/api/fornecedores/paginado?search='.urlencode($busca))->assertOk()->assertJsonPath('total', 0);
+})->with(['%', '_', '-', '.', '/', '\\', "'"]);
