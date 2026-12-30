@@ -47,6 +47,14 @@ it('limita tentativas de login', function () {
         ->assertHeader('Retry-After');
 });
 
+it('não conta a consulta pública como tentativa de login', function () {
+    foreach (range(1, 6) as $_) {
+        $this->getJson('/api/orgaos')->assertOk();
+    }
+
+    $this->postJson('/api/login', ['email' => 'a@example.com', 'password' => 'x'])->assertUnauthorized();
+});
+
 it('exige login em todas as rotas de escrita', function (string $metodo, string $rota) {
     $despesa = Despesa::factory()->create();
     $rota = strtr($rota, ['{o}' => $despesa->orgao_id, '{f}' => $despesa->fornecedor_id, '{d}' => $despesa->id]);
