@@ -37,3 +37,13 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: composer lint
       - run: php artisan test
+
+  imagem-de-producao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: docker compose -f compose.producao.yaml up --build --wait
+      - run: curl --fail --silent --show-error http://localhost:8080/api/orgaos
+      - if: failure()
+        run: docker compose -f compose.producao.yaml logs

@@ -123,6 +123,9 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Proxy cujo X-Forwarded-For é aceito. "*" confia em quem conecta direto: use só atrás do proxy da hospedagem.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     /*
     |--------------------------------------------------------------------------
     | Usuário gestor criado pelo seeder

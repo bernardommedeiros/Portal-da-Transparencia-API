@@ -45,13 +45,23 @@ composer dev
 
 Para escolher a senha do gestor, defina `ADMIN_PASSWORD` no `.env` antes do `db:seed`.
 
+## Produção
+
+A imagem de produção fica em `docker/producao`; o `Dockerfile` da raiz é só para desenvolvimento. Para ensaiar a publicação no seu computador:
+
+```bash
+APP_KEY="base64:$(openssl rand -base64 32)" docker compose -f compose.producao.yaml up --build
+```
+
+O guia [Publicação da API](docs/PUBLICACAO.md) compara as hospedagens e traz o passo a passo.
+
 ## Testes
 
 ```bash
 composer test
 ```
 
-Os testes usam SQLite em memória. No CI, rodam em PostgreSQL. O estilo de código é verificado com `composer lint`.
+Os testes usam SQLite em memória. No CI, rodam em PostgreSQL, e a imagem de produção é construída e iniciada. O estilo de código é verificado com `composer lint`.
 
 ## Endpoints
 
