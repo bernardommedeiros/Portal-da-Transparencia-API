@@ -15,15 +15,14 @@ class DespesaController extends Controller
 {
     public function index(): Collection
     {
-        return Despesa::with(['orgao', 'fornecedor'])->latest()->latest('id')->get();
+        return Despesa::with(['orgao', 'fornecedor'])->recentes()->get();
     }
 
     public function paginated(FiltroDespesaRequest $request): LengthAwarePaginator
     {
         return Despesa::with(['orgao', 'fornecedor'])
             ->filtrar($request->validated())
-            ->latest()
-            ->latest('id')
+            ->recentes()
             ->paginate($request->porPagina())
             ->withQueryString();
     }
