@@ -1,0 +1,43 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ComprovanteController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DespesaController;
+use App\Http\Controllers\FornecedorController;
+use App\Http\Controllers\OrgaoController;
+use Illuminate\Support\Facades\Route;
+
+// Até 18 dígitos: acima disso o id estoura o bigint do PostgreSQL.
+Route::pattern('orgao', '[0-9]{1,18}');
+Route::pattern('fornecedor', '[0-9]{1,18}');
+Route::pattern('despesa', '[0-9]{1,18}');
+
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+
+Route::middleware('throttle:120,1')->group(function () {
+    // Consulta pública
+    Route::get('despesas/total/orgao', [DashboardController::class, 'totalPorOrgao']);
+    Route::get('despesas/total/fornecedor', [DashboardController::class, 'totalPorFornecedor']);
+
+    Route::get('orgaos/paginado', [OrgaoController::class, 'paginated']);
+    Route::get('fornecedores/paginado', [FornecedorController::class, 'paginated']);
+    Route::get('despesas/paginado', [DespesaController::class, 'paginated']);
+
+    Route::apiResource('orgaos', OrgaoController::class)->only(['index', 'show'])->parameters(['orgaos' => 'orgao']);
+    Route::apiResource('fornecedores', FornecedorController::class)->only(['index', 'show'])->parameters(['fornecedores' => 'fornecedor']);
+    Route::apiResource('despesas', DespesaController::class)->only(['index', 'show'])->parameters(['despesas' => 'despesa']);
+    Route::get('despesas/{despesa}/comprovante', [ComprovanteController::class, 'show']);
+
+    // Gestão
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('me', [AuthController::class, 'me']);
+        Route::post('logout', [AuthController::class, 'logout']);
+
+        Route::apiResource('orgaos', OrgaoController::class)->except(['index', 'show'])->parameters(['orgaos' => 'orgao']);
+        Route::apiResource('fornecedores', FornecedorController::class)->except(['index', 'show'])->parameters(['fornecedores' => 'fornecedor']);
+        Route::apiResource('despesas', DespesaController::class)->except(['index', 'show'])->parameters(['despesas' => 'despesa']);
+        Route::post('despesas/{despesa}/comprovante', [ComprovanteController::class, 'store']);
+        Route::delete('despesas/{despesa}/comprovante', [ComprovanteController::class, 'destroy']);
+    });
+});
