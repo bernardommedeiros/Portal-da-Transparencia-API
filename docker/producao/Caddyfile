@@ -1,0 +1,16 @@
+{
+	admin off
+	# O HTTPS termina no proxy da hospedagem.
+	auto_https off
+
+	frankenphp {
+		# Fixo: por padrão seriam dois por CPU da máquina, o que estoura 512 MB em servidores grandes.
+		num_threads {$FRANKENPHP_THREADS:8}
+	}
+}
+
+http://:{$PORT:8080} {
+	root /var/www/html/public
+	encode zstd br gzip
+	php_server
+}

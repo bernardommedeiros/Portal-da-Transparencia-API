@@ -1,5 +1,6 @@
 .git
 .env
 vendor
+bootstrap/cache/*.php
 storage/logs/*
 storage/app/private/*
