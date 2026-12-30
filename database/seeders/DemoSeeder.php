@@ -48,7 +48,11 @@ class DemoSeeder extends Seeder
         // Semente fixa: a demonstração tem sempre os mesmos números.
         $sorteio = new Randomizer(new Mt19937(2026));
 
-        $orgaos = array_map(fn (string $nome) => Orgao::create(['name' => $nome]), self::ORGAOS);
+        $orgaos = array_map(
+            fn (string $nome, int $i) => Orgao::create(['name' => $nome, 'cor' => $i + 1, 'motivo' => $i]),
+            self::ORGAOS,
+            array_keys(self::ORGAOS),
+        );
 
         foreach (self::FORNECEDORES as [$nome, $documento, $itens]) {
             $fornecedor = Fornecedor::create(['name' => $nome, 'document' => $documento]);

@@ -64,7 +64,7 @@ Todos sob `/api`. 🔒 exige o header `Authorization: Bearer <token>`.
 | POST | `/logout` 🔒 | Invalida o token atual |
 | GET | `/orgaos`, `/orgaos/{id}` | Lista completa e detalhe |
 | GET | `/orgaos/paginado` | `page`, `per_page` (até 100), `search` |
-| POST, PUT, DELETE | `/orgaos`, `/orgaos/{id}` 🔒 | `name` |
+| POST, PUT, DELETE | `/orgaos`, `/orgaos/{id}` 🔒 | `name`, `cor` (1 a 8, opcional) |
 | GET | `/fornecedores`, `/fornecedores/{id}` | Lista completa e detalhe |
 | GET | `/fornecedores/paginado` | `page`, `per_page`, `search` (nome ou documento) |
 | POST, PUT, DELETE | `/fornecedores`, `/fornecedores/{id}` 🔒 | `name`, `document` |
@@ -75,5 +75,7 @@ Todos sob `/api`. 🔒 exige o header `Authorization: Bearer <token>`.
 | POST, DELETE | `/despesas/{id}/comprovante` 🔒 | `file` (multipart) |
 | GET | `/despesas/total/orgao` | Total gasto por órgão |
 | GET | `/despesas/total/fornecedor` | Total gasto por fornecedor |
+
+Cada órgão tem uma `cor` da paleta do app e um `motivo`, a forma do azulejo (0 a 7). Sem `cor`, a API usa a menos usada. O `motivo` é sorteado pela API entre os que ainda não aparecem naquela cor, e só muda se a troca de cor causar repetição.
 
 Erros trazem sempre `message` em português. Órgãos e fornecedores com despesas vinculadas não podem ser excluídos (`409`).
