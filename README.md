@@ -17,14 +17,12 @@ API REST em Laravel para consulta e gestão de despesas públicas. É o backend 
 
 ## Como rodar
 
-A versão atual está na branch `dev`:
-
 ```bash
-git clone -b dev https://github.com/bernardommedeiros/Portal-da-Transparencia-API.git
+git clone https://github.com/bernardommedeiros/Portal-da-Transparencia-API.git
 cd Portal-da-Transparencia-API
 ```
 
-Com a API no ar, suba o app pelo [README dele](https://github.com/bernardommedeiros/Portal-da-Transparencia-Mobile/tree/dev#-rodar-app-e-api-no-computador).
+Com a API no ar, suba o app pelo [README dele](https://github.com/bernardommedeiros/Portal-da-Transparencia-Mobile#-rodar-app-e-api-no-computador).
 
 ### Com Docker
 
