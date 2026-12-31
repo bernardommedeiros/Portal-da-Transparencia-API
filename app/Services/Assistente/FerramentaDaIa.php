@@ -43,6 +43,7 @@ class FerramentaDaIa implements Tool
             return self::json(['erro' => $e->getMessage()]);
         } catch (Throwable $e) {
             Log::error('assistente: a consulta falhou', ['ferramenta' => $this->ferramenta->nome(), 'erro' => $e::class]);
+            $this->conversa->consultaFalhou = true;
 
             return self::json(['erro' => 'A consulta falhou. Diga que não foi possível consultar agora.']);
         }

@@ -23,7 +23,7 @@ final class Provas
     private const DONOS = ['orgao', 'fornecedor', 'descricao', 'mes'];
 
     /** Não identificam um nome, mesmo que só apareçam em um. */
-    private const COMUNS = ['para', 'pela', 'pelo', 'sobre', 'entre', 'como', 'despesa', 'despesas', 'gasto', 'gastos', 'compra', 'compras', 'pagamento', 'valor', 'total', 'maior', 'menor', 'publico', 'publica', ...Entidades::GENERICAS];
+    private const COMUNS = ['para', 'pela', 'pelo', 'sobre', 'entre', 'como', 'mais', 'menos', 'todo', 'toda', 'todos', 'todas', 'cada', 'quem', 'despesa', 'despesas', 'gasto', 'gastos', 'compra', 'compras', 'pagamento', 'valor', 'total', 'maior', 'menor', 'publico', 'publica', ...Entidades::GENERICAS];
 
     /** @var list<array{numeros: list<string>, donos: array<string, string>}> Cada linha dos resultados, com seus donos. */
     private array $linhas = [];
@@ -187,7 +187,7 @@ final class Provas
         $numeros = $partes = [];
 
         foreach ($dados as $chave => $valor) {
-            if (in_array($chave, ['consultado', 'aviso', 'empate', 'data'], true)) {
+            if (in_array($chave, ['consultado', 'aviso', 'empate', 'data', 'meses_sem_despesas'], true)) {
                 continue;
             }
             // No ranking, "nome" é o do órgão ou o do fornecedor.

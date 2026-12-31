@@ -66,7 +66,7 @@ class Assistente
             }
         }
 
-        if ($texto === '' && $conversa->resultados === []) {
+        if ($conversa->resultados === [] && ($texto === '' || $conversa->consultaFalhou)) {
             $falha ??= new Falha('indisponivel');
             $this->registrar($falha->codigo, $conversa->milissegundos(), $conversa, $causa);
 

@@ -109,8 +109,8 @@ abstract class Ferramenta
             'busca' => $schema->string()->description('Palavras da descrição do gasto, no singular e sem artigos. Ex.: "merenda". Não use para órgão nem empresa.'),
             'orgao' => $schema->string()->description('Nome do órgão ou da secretaria (quem gastou), como o cidadão escreveu.'),
             'fornecedor' => $schema->string()->description('Nome ou CNPJ da empresa (quem recebeu).'),
-            'de' => $schema->string()->description('Primeiro mês, no formato AAAA-MM.'),
-            'ate' => $schema->string()->description('Último mês, no formato AAAA-MM. Para um mês só, repita o valor de "de".'),
+            'de' => $schema->string()->description('Primeiro mês, no formato AAAA-MM. Exige "ate": para abril, de e ate são o mesmo mês; para "desde abril", ate é o mês de hoje.'),
+            'ate' => $schema->string()->description('Último mês, no formato AAAA-MM. Sozinho, começa na primeira despesa registrada.'),
             'valor_min' => $schema->number()->description('Valor mínimo de cada despesa, em reais.'),
             'valor_max' => $schema->number()->description('Valor máximo de cada despesa, em reais.'),
             'comprovante' => $schema->string()->enum(['sim', 'nao'])->description('Só despesas com (sim) ou sem (nao) comprovante anexado.'),
@@ -199,14 +199,15 @@ abstract class Ferramenta
     }
 
     /**
-     * A tela e as frases precisam do par. "Desde março" vai até este mês; "até março" começa na primeira despesa.
+     * A tela e as frases precisam do par. "Até março" começa na primeira despesa. Só com o primeiro mês não dá para
+     * saber se era "em março" ou "desde março", e a IA às vezes manda assim: ela precisa dizer.
      *
      * @return array{?string, ?string}
      */
     private function periodo(?string $de, ?string $ate): array
     {
         if ($de !== null && $ate === null) {
-            $ate = max($de, self::mesAtual());
+            throw new ConsultaRecusada("Faltou \"ate\". Consulte de novo, sem perguntar ao cidadão: se era só esse mês, ate={$de}; se era \"desde\" ele, ate=".max($de, self::mesAtual()).'.');
         } elseif ($ate !== null && $de === null) {
             $primeira = Despesa::min('data_despesa');
             $de = $primeira ? min($ate, Carbon::parse($primeira)->format('Y-m')) : $ate;

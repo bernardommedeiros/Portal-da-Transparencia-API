@@ -22,6 +22,9 @@ class Conversa
 
     public int $chamadas = 0;
 
+    /** Uma consulta deu erro no servidor: não é resposta, é para tentar de novo. */
+    public bool $consultaFalhou = false;
+
     private int $naRodada = 0;
 
     private readonly Carbon $inicio;

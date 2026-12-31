@@ -29,7 +29,7 @@ return [
     // Em segundos.
     'tempo' => [
         'conexao' => (int) env('ASSISTENTE_TEMPO_CONEXAO', 3),
-        'chamada' => (int) env('ASSISTENTE_TEMPO_CHAMADA', 8),
+        'chamada' => (int) env('ASSISTENTE_TEMPO_CHAMADA', 12),
         'total' => (int) env('ASSISTENTE_TEMPO_TOTAL', 25),
     ],
 

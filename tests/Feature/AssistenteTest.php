@@ -194,7 +194,7 @@ describe('consultas', function () {
         }
     })->with([
         ['resumir_gastos', []],
-        ['resumir_gastos', ['orgao' => 'secretaria da saude', 'de' => '2026-04']],
+        ['resumir_gastos', ['orgao' => 'secretaria da saude', 'de' => '2026-04', 'ate' => '2026-04']],
         ['resumir_gastos', ['ate' => '2026-04', 'busca' => 'kit escolar']],
         ['resumir_gastos', ['fornecedor' => '99.999.001/0001-59', 'comprovante' => 'nao']],
         ['resumir_gastos', ['mes_a_mes' => true]],
@@ -302,6 +302,21 @@ describe('consultas', function () {
         ['buscar_despesas', [], '2 despesas empatam com o maior valor. Uma delas é de R$ 500,17: '],
         ['resumir_gastos', ['mes_a_mes' => true], 'Março de 2026 e abril de 2026 empataram como os meses com mais gastos: R$ 500,17 em cada.'],
     ]);
+
+    it('não chama de menor gasto um mês sem despesa', function () {
+        iaResponde(consultasDaIa(['resumir_gastos', ['mes_a_mes' => true, 'de' => '2026-03', 'ate' => '2026-04']]), textoDaIa(''));
+        perguntar()->assertOk();
+
+        expect(resultadosEnviados()[0])->not->toHaveKey('mes_de_menor_gasto')
+            ->toMatchArray(['meses_sem_despesas' => 'março de 2026', 'mes_de_menor_gasto_entre_os_com_despesas' => ['mes' => 'abril de 2026', 'total' => 'R$ 2.000,67']]);
+    });
+
+    it('não adivinha se um mês sozinho era "em" ou "desde"', function () {
+        iaResponde(consultasDaIa(['resumir_gastos', ['de' => '2026-03']]), consultasDaIa(['resumir_gastos', ['de' => '2026-03', 'ate' => '2026-04']]), textoDaIa(''));
+        perguntar('Quanto foi gasto desde março?')->assertOk()->assertJsonPath('contexto.recortes.0', ['de' => '2026-03', 'ate' => '2026-04']);
+
+        expect(resultadosEnviados()[0]['erro'])->toContain('ate=2026-03')->toContain('ate=2026-04');
+    });
 
     it('avisa que o mês atual não terminou', function (string $ferramenta, array $argumentos, bool $avisa) {
         iaResponde(consultasDaIa([$ferramenta, $argumentos]), textoDaIa('Veja o quadro.'));
@@ -511,6 +526,15 @@ describe('texto da resposta', function () {
         ['resumir_gastos', ['mes_a_mes' => true], 'Março de 2026 teve R$ 2.000,67.', false],
         ['resumir_gastos', ['orgao' => 'Saúde'], 'A Saúde gastou R$ 1.500,50.', true],
     ]);
+
+    it('não confunde "mais" com o nome de uma empresa', function () {
+        Fornecedor::create(['name' => 'Limpa Mais Serviços Ltda', 'document' => '11222333000181'])
+            ->despesas()->create(['orgao_id' => $this->saude->id, 'descricao' => 'Limpeza', 'valor' => '10.00', 'data_despesa' => '2026-04-12']);
+        $texto = 'A empresa que mais recebeu foi a MedVida, com R$ 2.000,67.';
+        iaResponde(consultasDaIa(['ranking', ['por' => 'fornecedor']]), textoDaIa($texto));
+
+        perguntar()->assertOk()->assertJsonPath('texto', $texto);
+    });
 
     it('não troca o dono entre duas consultas', function () {
         iaResponde(consultasDaIa(['resumir_gastos', ['orgao' => 'Saúde']], ['resumir_gastos', ['orgao' => 'Educação']]), textoDaIa('A Saúde gastou R$ 500,17 e a Educação, R$ 1.500,50.'));
@@ -753,7 +777,7 @@ describe('falhas do provedor', function () {
         }]);
         perguntar()->assertOk();
 
-        expect($opcoes)->toBe([[8, 3, false], [5, 3, false]]);
+        expect($opcoes)->toBe([[12, 3, false], [5, 3, false]]);
     });
 
     it('esconde da IA e do log o erro do banco', function () {
@@ -764,7 +788,7 @@ describe('falhas do provedor', function () {
         });
         iaResponde(consultasDaIa(['resumir_gastos', []]), textoDaIa('Não consegui consultar agora.'));
 
-        perguntar()->assertOk();
+        perguntar()->assertStatus(503)->assertJsonPath('codigo', 'indisponivel');
         expect(resultadosEnviados()[0]['erro'])->not->toContain('detalhe');
         Exceptions::assertNothingReported();
         $log->shouldHaveReceived('error')->once()->withArgs(fn ($m, $dados) => $dados === ['ferramenta' => 'resumir_gastos', 'erro' => RuntimeException::class]);
