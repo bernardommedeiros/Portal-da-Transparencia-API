@@ -4,6 +4,8 @@
 
 API REST em Laravel para consulta e gestão de despesas públicas. É o backend do app [Portal da Transparência Mobile](https://github.com/bernardommedeiros/Portal-da-Transparencia-Mobile).
 
+**No ar:** [documentação navegável](https://portal-da-transparencia-api-production.up.railway.app/docs/api) · [exemplo de consulta](https://portal-da-transparencia-api-production.up.railway.app/api/orgaos). A primeira resposta pode demorar, porque a API dorme quando ninguém usa.
+
 - **Consulta pública:** órgãos, fornecedores, despesas, comprovantes e totais, sem login.
 - **Gestão autenticada:** criação, edição e exclusão exigem token (Laravel Sanctum).
 - **CPF e CNPJ:** validação dos dígitos verificadores, incluindo o CNPJ alfanumérico.
