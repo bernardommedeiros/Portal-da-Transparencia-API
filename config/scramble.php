@@ -13,6 +13,17 @@ return [
 
     'ui' => ['title' => 'Portal da Transparência API'],
 
+    'renderer' => 'scalar',
+
+    'renderers' => [
+        'scalar' => [
+            // A página é servida na mesma origem da API: sem proxy externo para funcionar em localhost e não enviar credenciais a terceiros.
+            'proxyUrl' => null,
+            'credentials' => 'same-origin',
+            'hideClientButton' => true,
+        ],
+    ],
+
     // Sem o grupo "web": a página não usa sessão nem cookie. O limite existe porque montar a página lê todo o código.
     'middleware' => ['throttle:30,1,docs', RestrictedDocsAccess::class],
 

@@ -9,7 +9,7 @@ API REST em Laravel para consulta e gestão de despesas públicas. É o backend 
 - **CPF e CNPJ:** validação dos dígitos verificadores, incluindo o CNPJ alfanumérico.
 - **Comprovantes:** PDF, JPG ou PNG de até 5 MB, com o tipo conferido pelo conteúdo do arquivo. As fotos são publicadas sem localização nem dados do aparelho.
 - **Auditoria:** quem criou, editou ou excluiu cada registro, e o que mudou.
-- **Documentação:** gerada do código e navegável em `/docs/api`.
+- **Documentação:** OpenAPI gerada do código e navegável com Scalar em `/docs/api` (especificação JSON em `/docs/api.json`).
 
 **Stack:** PHP 8.3, Laravel 13, PostgreSQL 16, Pest, Larastan, Docker e GitHub Actions.
 

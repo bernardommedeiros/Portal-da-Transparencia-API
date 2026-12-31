@@ -57,7 +57,10 @@ it('manda cabeçalhos de segurança e evita repetir resposta que não mudou', fu
 });
 
 it('publica a documentação', function () {
-    $this->get('/docs/api')->assertOk();
+    $this->get('/docs/api')->assertOk()
+        ->assertSee('Scalar.createApiReference', false)
+        ->assertSee('Portal da Transparência API')
+        ->assertDontSee('proxy.scalar.com');
     $this->getJson('/docs/api.json')->assertOk()->assertJsonPath('info.title', 'Portal da Transparência API')
         ->assertJsonStructure(['paths' => ['/despesas/paginado', '/login', '/auditoria']]);
 });
