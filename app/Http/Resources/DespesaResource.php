@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Despesa;
+use App\Support\Acesso;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,7 +16,7 @@ class DespesaResource extends JsonResource
             'id' => $this->id,
             'orgao_id' => $this->orgao_id,
             'fornecedor_id' => $this->fornecedor_id,
-            'descricao' => $this->descricao,
+            'descricao' => Acesso::texto($this->descricao),
             'valor' => $this->valor,
             // Sem hora nem fuso: com eles, o dia 1º viraria o mês anterior no Brasil.
             'data_despesa' => $this->data_despesa->toDateString(),

@@ -2,6 +2,8 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Acesso;
+use App\Support\DadosPessoais;
 use App\Support\Texto;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -25,6 +27,16 @@ trait Pesquisavel
 
     protected static function ouContem(Builder $query, string $coluna, string $palavra): void
     {
+        // Sem login, o CPF escrito no texto fica fora da busca: testar número por número revelaria os dígitos.
+        if (preg_match('/\d/', $palavra) && ! Acesso::gestor()) {
+            $query->orWhereRaw(
+                Texto::colunaSimplificada("REGEXP_REPLACE({$coluna}, ?, ' ', 'g')")." LIKE ? ESCAPE '!'",
+                [DadosPessoais::FORMATO_CPF, Texto::contendo($palavra)],
+            );
+
+            return;
+        }
+
         $query->orWhereRaw(Texto::colunaSimplificada($coluna)." LIKE ? ESCAPE '!'", [Texto::contendo($palavra)]);
     }
 }

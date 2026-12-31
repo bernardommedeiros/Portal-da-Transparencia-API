@@ -15,7 +15,7 @@ class FornecedorResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'name' => $this->name,
+            'name' => Acesso::texto($this->name),
             // CPF é dado pessoal: sem login, só os dígitos do meio aparecem.
             'document' => Acesso::gestor() ? $this->document : Documento::esconderCpf($this->document),
             'created_at' => $this->created_at,

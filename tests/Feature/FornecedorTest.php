@@ -2,6 +2,7 @@
 
 use App\Models\Despesa;
 use App\Models\Fornecedor;
+use App\Models\Orgao;
 use App\Models\User;
 
 it('grava sem máscara, exibe com máscara e aceita CNPJ alfanumérico', function () {
@@ -94,4 +95,32 @@ it('não deixa descobrir o CPF pela busca pública', function () {
 
     comoGestor();
     expect($total('/api/fornecedores/paginado'))->toBe(1)->and($total('/api/despesas/paginado'))->toBe(1);
+});
+
+it('esconde de quem não tem login o CPF escrito em nome ou descrição', function () {
+    $orgao = Orgao::factory()->create(['name' => 'Gabinete 52998224725']);
+    $pessoa = Fornecedor::factory()->create(['name' => 'Ana Souza 529.982.247-25', 'document' => '11222333000181']);
+    $despesa = Despesa::factory()->for($pessoa)->for($orgao)->create(['descricao' => 'Palestra de 529 982 247 25, nota 4821']);
+
+    $rotas = ['/api/orgaos', '/api/fornecedores', '/api/fornecedores/paginado', "/api/fornecedores/{$pessoa->id}", '/api/despesas',
+        '/api/despesas/paginado', "/api/despesas/{$despesa->id}", '/api/despesas/total/orgao', '/api/despesas/total/fornecedor'];
+
+    foreach ($rotas as $rota) {
+        expect(preg_replace('/[ .-]/', '', $this->getJson($rota)->assertOk()->content()))->not->toContain('52998224725');
+    }
+    $this->getJson("/api/despesas/{$despesa->id}")
+        ->assertJsonPath('descricao', 'Palestra de ***.982.247-**, nota 4821')
+        ->assertJsonPath('orgao.name', 'Gabinete ***.982.247-**')
+        ->assertJsonPath('fornecedor.name', 'Ana Souza ***.982.247-**');
+
+    $total = fn (string $rota, string $busca) => $this->getJson("/api/{$rota}/paginado?search=".urlencode($busca))->assertOk()->json('total');
+
+    foreach (['529', '982.247', '529.982.247-25', '52998224725', '247 25', 'ana 5299'] as $busca) {
+        expect([$total('orgaos', $busca), $total('fornecedores', $busca), $total('despesas', $busca)])->toBe([0, 0, 0]);
+    }
+    expect($total('despesas', '4821'))->toBe(1)->and($total('fornecedores', 'ana'))->toBe(1);
+
+    comoGestor();
+    $this->getJson("/api/despesas/{$despesa->id}")->assertJsonPath('fornecedor.name', 'Ana Souza 529.982.247-25');
+    expect($total('fornecedores', '529.982'))->toBe(1)->and($total('orgaos', '5299'))->toBe(1)->and($total('despesas', '982'))->toBe(1);
 });
