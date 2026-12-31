@@ -46,7 +46,9 @@ class PerguntaRequest extends FormRequest
     /** Só o corpo: um parâmetro no endereço não completa nem muda a pergunta. */
     public function validationData(): array
     {
-        return $this->json()->all();
+        $dados = $this->json()->all();
+
+        return is_string($dados['pergunta'] ?? null) ? [...$dados, 'pergunta' => trim($dados['pergunta'])] : $dados;
     }
 
     /** @return list<callable> */

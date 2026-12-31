@@ -27,7 +27,7 @@ class Assistente
      *
      * @throws Falha
      */
-    public function responder(string $pergunta, ?array $anterior): array
+    public function responder(string $pergunta, ?array $anterior, string $ip): array
     {
         $inicio = now();
 
@@ -37,23 +37,23 @@ class Assistente
             return $pronta->responder($pronta->frase, $pergunta);
         }
 
-        return $this->conversar($pergunta, $anterior);
+        return $this->conversar($pergunta, $anterior, $ip);
     }
 
     /**
      * @param  array<string, mixed>|null  $anterior
      * @return array<string, mixed>
      */
-    private function conversar(string $pergunta, ?array $anterior): array
+    private function conversar(string $pergunta, ?array $anterior, string $ip): array
     {
-        $vaga = $this->limites->ocuparVaga();
+        $vagas = $this->limites->ocuparVagas($ip);
         $conversa = new Conversa;
         $texto = '';
         $falha = null;
         $causa = null;
 
         try {
-            $texto = (new Agente($conversa, $this->limites))->perguntar($pergunta, $anterior);
+            $texto = (new Agente($conversa, $this->limites, $ip))->perguntar($pergunta, $anterior);
         } catch (Falha $e) {
             $falha = $e;
         } catch (Throwable $e) {
@@ -61,7 +61,9 @@ class Assistente
             $falha = new Falha('indisponivel');
             $causa = class_basename($e);
         } finally {
-            rescue(fn () => $vaga->release(), report: false);
+            foreach ($vagas as $vaga) {
+                rescue(fn () => $vaga->release(), report: false);
+            }
         }
 
         if ($texto === '' && $conversa->resultados === []) {
@@ -72,7 +74,7 @@ class Assistente
         }
 
         // Se a IA parou depois de consultar, a frase pronta ainda responde.
-        [$texto, $resultado] = $this->revisor->revisar($texto, $conversa->resultados);
+        [$texto, $resultado] = $this->revisor->revisar($texto, $conversa->resultados, $conversa->opcoes);
         $this->registrar($falha ? "frase_pronta:{$falha->codigo}" : 'ok', $conversa->milissegundos(), $conversa, $causa);
 
         return $resultado?->responder($texto, $pergunta) ?? [

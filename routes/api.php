@@ -9,6 +9,7 @@ use App\Http\Controllers\DespesaController;
 use App\Http\Controllers\FornecedorController;
 use App\Http\Controllers\OrgaoController;
 use App\Http\Middleware\ReceberPergunta;
+use App\Http\Middleware\RecusarTextoInvalido;
 use App\Http\Middleware\TratarComoVisitante;
 use Illuminate\Support\Facades\Route;
 
@@ -23,7 +24,10 @@ Route::post('login', [AuthController::class, 'login'])->middleware('throttle:log
 // O assistente tem limites próprios, por visitante e por uso da IA.
 Route::middleware(TratarComoVisitante::class)->group(function () {
     Route::get('assistente', [AssistenteController::class, 'estado']);
-    Route::post('assistente/perguntas', [AssistenteController::class, 'perguntar'])->middleware(ReceberPergunta::class);
+    Route::post('assistente/perguntas', [AssistenteController::class, 'perguntar'])
+        ->middleware(ReceberPergunta::class)
+        // ReceberPergunta chama esta depois de conferir o tamanho.
+        ->withoutMiddleware(RecusarTextoInvalido::class);
 });
 
 Route::middleware('throttle:120,1')->group(function () {

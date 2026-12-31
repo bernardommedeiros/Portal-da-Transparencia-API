@@ -14,6 +14,10 @@ return [
         'visitante_minuto' => (int) env('ASSISTENTE_VISITANTE_MINUTO', 8),
         'visitante_dia' => (int) env('ASSISTENTE_VISITANTE_DIA', 60),
 
+        // Chamadas ao Gemini que cada visitante pode provocar, para um só não gastar a cota de todos.
+        'visitante_chamadas_minuto' => (int) env('ASSISTENTE_VISITANTE_CHAMADAS_MINUTO', 9),
+        'visitante_chamadas_dia' => (int) env('ASSISTENTE_VISITANTE_CHAMADAS_DIA', 60),
+
         // Por chamada ao Gemini: uma pergunta faz até três. Ficam um pouco abaixo do plano grátis (15 e 500).
         'chamadas_minuto' => (int) env('ASSISTENTE_CHAMADAS_MINUTO', 14),
         'chamadas_dia' => (int) env('ASSISTENTE_CHAMADAS_DIA', 480),

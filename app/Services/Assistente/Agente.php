@@ -33,7 +33,7 @@ class Agente implements Agent, HasMiddleware, HasProviderOptions, HasTools
 
     private const FERRAMENTAS = [ResumirGastos::class, Ranking::class, BuscarDespesas::class, DetalharDespesa::class, Comparar::class];
 
-    public function __construct(private readonly Conversa $conversa, private readonly Limites $limites) {}
+    public function __construct(private readonly Conversa $conversa, private readonly Limites $limites, private readonly string $ip) {}
 
     /** @param array<string, mixed>|null $anterior */
     public function perguntar(string $pergunta, ?array $anterior): string
@@ -81,7 +81,7 @@ class Agente implements Agent, HasMiddleware, HasProviderOptions, HasTools
     {
         return [function (PendingStep $etapa, Closure $seguir): mixed {
             $segundos = $this->conversa->tempoParaChamar();
-            $this->limites->reservarChamada();
+            $this->limites->reservarChamada($this->ip);
             $this->conversa->contarChamada();
 
             if ($etapa->isFinalStep) {
@@ -117,8 +117,10 @@ class Agente implements Agent, HasMiddleware, HasProviderOptions, HasTools
             - Todo número vem das ferramentas. Antes de citar valor, quantidade ou percentual, consulte.
             - Não faça contas: nada de somar, subtrair, arredondar, calcular percentual ou dizer "o dobro". Para diferença ou variação, use comparar.
             - "Secretaria" e "pasta" são órgãos. "Empresa", "prestador" e "CNPJ" são fornecedores. "Nota fiscal" e "recibo" são o comprovante.
-            - Passe nomes como o cidadão escreveu. Se a ferramenta devolver opções, pergunte qual é.
+            - Passe nomes como o cidadão escreveu. Se a ferramenta devolver opções, cite-as.
             - Transforme datas em meses AAAA-MM. Um mês sem ano é a última vez em que ele aconteceu. Sem período na pergunta, não invente um.
+            - Se faltar informação, diga o que falta e peça ao cidadão que escreva a pergunta de novo, completa, com o nome e o período. A próxima mensagem pode chegar sem o que foi dito nesta.
+            - Se o resultado trouxer "empate", diga que houve empate, sem apontar um vencedor.
             - Faça só as consultas necessárias. Se o resultado já responde, escreva a resposta.
             - A mensagem traz "pergunta" e, às vezes, "consulta_anterior", com os filtros da resposta anterior. Use-a só quando a pergunta continuar o assunto, como em "e em maio?": mantenha os filtros que a pergunta não mudou.
 

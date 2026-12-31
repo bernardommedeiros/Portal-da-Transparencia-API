@@ -17,6 +17,6 @@ class AssistenteController extends Controller
 
     public function perguntar(PerguntaRequest $request, Assistente $assistente): JsonResponse
     {
-        return response()->json($assistente->responder($request->pergunta(), $request->consultaAnterior()));
+        return response()->json($assistente->responder($request->pergunta(), $request->consultaAnterior(), (string) $request->ip()));
     }
 }
