@@ -27,3 +27,10 @@ it('formata com máscara', function () {
     expect(Documento::formatar('52998224725'))->toBe('529.982.247-25')
         ->and(Documento::formatar('12ABC34501DE35'))->toBe('12.ABC.345/01DE-35');
 });
+
+it('esconde o CPF e mantém o CNPJ', function (string $documento, string $publico) {
+    expect(Documento::esconderCpf($documento))->toBe($publico);
+})->with([
+    ['123.456.789-09', '***.456.789-**'], ['12345678909', '***.456.789-**'],
+    ['11.222.333/0001-81', '11.222.333/0001-81'], ['12ABC34501DE35', '12.ABC.345/01DE-35'],
+]);

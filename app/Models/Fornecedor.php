@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\Pesquisavel;
+use App\Support\Acesso;
 use App\Support\Documento;
 use App\Support\Texto;
 use Database\Factories\FornecedorFactory;
@@ -29,7 +30,10 @@ class Fornecedor extends Model
 
         // Uma palavra só de pontuação ficaria vazia sem a máscara, e vazio está em todo documento.
         if (($documento = Documento::normalizar($palavra)) !== '') {
-            $query->orWhereRaw("document LIKE ? ESCAPE '!'", [Texto::contendo($documento)]);
+            // Sem login, a busca não olha o CPF: testar número por número revelaria os dígitos escondidos.
+            $query->orWhere(fn (Builder $q) => $q
+                ->whereRaw("document LIKE ? ESCAPE '!'", [Texto::contendo($documento)])
+                ->when(! Acesso::gestor(), fn (Builder $q) => $q->whereRaw('LENGTH(document) = 14')));
         }
     }
 

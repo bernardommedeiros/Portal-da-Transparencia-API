@@ -2,6 +2,7 @@
 
 use App\Models\Despesa;
 use App\Models\Fornecedor;
+use App\Models\User;
 
 it('grava sem máscara, exibe com máscara e aceita CNPJ alfanumérico', function () {
     comoGestor();
@@ -52,3 +53,45 @@ it('trata curingas e pontuação da busca como texto', function (string $busca) 
 
     $this->getJson('/api/fornecedores/paginado?search='.urlencode($busca))->assertOk()->assertJsonPath('total', 0);
 })->with(['%', '_', '-', '.', '/', '\\', "'"]);
+
+it('esconde o CPF de quem não tem login, em todas as consultas públicas', function () {
+    $pessoa = Fornecedor::factory()->create(['document' => '12345678909']);
+    $despesa = Despesa::factory()->for($pessoa)->create();
+    $rotas = [
+        '/api/fornecedores' => '0.document',
+        '/api/fornecedores/paginado' => 'data.0.document',
+        "/api/fornecedores/{$pessoa->id}" => 'document',
+        '/api/despesas' => '0.fornecedor.document',
+        '/api/despesas/paginado' => 'data.0.fornecedor.document',
+        "/api/despesas/{$despesa->id}" => 'fornecedor.document',
+        '/api/despesas/total/fornecedor' => '0.fornecedor.document',
+    ];
+
+    foreach ($rotas as $rota => $campo) {
+        $this->getJson($rota)->assertOk()->assertJsonPath($campo, '***.456.789-**');
+    }
+    $this->getJson('/api/fornecedores', ['Authorization' => 'Bearer invalido'])->assertJsonPath('0.document', '***.456.789-**');
+
+    comoGestor();
+    foreach ($rotas as $rota => $campo) {
+        $this->getJson($rota)->assertOk()->assertJsonPath($campo, '123.456.789-09');
+    }
+});
+
+it('mostra o CPF a quem manda um token válido numa rota pública', function () {
+    Fornecedor::factory()->create(['document' => '12345678909']);
+    $token = User::factory()->create()->createToken('app')->plainTextToken;
+
+    $this->getJson('/api/fornecedores', ['Authorization' => "Bearer {$token}"])->assertJsonPath('0.document', '123.456.789-09');
+});
+
+it('não deixa descobrir o CPF pela busca pública', function () {
+    $pessoa = Fornecedor::factory()->create(['name' => 'Ana', 'document' => '12345678909']);
+    Despesa::factory()->for($pessoa)->create(['descricao' => 'Palestra']);
+    $total = fn (string $rota) => $this->getJson($rota.'?search=123')->assertOk()->json('total');
+
+    expect($total('/api/fornecedores/paginado'))->toBe(0)->and($total('/api/despesas/paginado'))->toBe(0);
+
+    comoGestor();
+    expect($total('/api/fornecedores/paginado'))->toBe(1)->and($total('/api/despesas/paginado'))->toBe(1);
+});

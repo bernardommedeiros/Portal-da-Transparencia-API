@@ -21,6 +21,14 @@ final class Documento
         };
     }
 
+    /** "123.456.789-09" vira "***.456.789-**". O CNPJ identifica uma empresa e continua inteiro. */
+    public static function esconderCpf(string $documento): string
+    {
+        $documento = self::normalizar($documento);
+
+        return self::formatar(strlen($documento) === 11 ? '***'.substr($documento, 3, 6).'**' : $documento);
+    }
+
     public static function valido(string $documento): bool
     {
         $documento = self::normalizar($documento);
