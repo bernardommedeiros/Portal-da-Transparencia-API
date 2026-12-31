@@ -20,4 +20,16 @@ final class Acesso
 
         return $guardado->getBoolean(self::CHAVE);
     }
+
+    /** Quem chama passa a ser visitante até o fim da requisição, mesmo com um token válido. */
+    public static function tratarComoVisitante(): void
+    {
+        request()->attributes->set(self::CHAVE, false);
+    }
+
+    /** Nome ou descrição como quem consulta pode ver: sem login, o CPF escrito no texto aparece mascarado. */
+    public static function texto(string $texto): string
+    {
+        return self::gestor() ? $texto : DadosPessoais::mascararCpf($texto);
+    }
 }

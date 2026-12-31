@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Orgao;
+use App\Support\Acesso;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,7 +14,7 @@ class OrgaoResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'name' => $this->name,
+            'name' => Acesso::texto($this->name),
             'cor' => $this->cor,
             'motivo' => $this->motivo,
             'created_at' => $this->created_at,
