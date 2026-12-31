@@ -103,11 +103,14 @@ it('aceita o dia de hoje no Brasil e recusa o seguinte', function () {
 });
 
 it('dá às despesas que já existiam o dia do cadastro no Brasil', function () {
+    $indices = require database_path('migrations/2026_12_31_000001_add_performance_indexes.php');
     $migracao = require database_path('migrations/2026_12_30_000003_add_data_despesa_to_despesas.php');
     $despesa = Despesa::factory()->create();
+    $indices->down();
     $migracao->down();
     DB::table('despesas')->where('id', $despesa->id)->update(['created_at' => '2026-05-01 01:00:00']);
     $migracao->up();
+    $indices->up();
 
     $this->getJson("/api/despesas/{$despesa->id}")->assertJsonPath('data_despesa', '2026-04-30');
 });
@@ -153,9 +156,13 @@ it('filtra por período e comprovante e ordena', function () {
         ->and($ids('ordem=maior'))->toBe([$a->id, $c->id, $b->id])
         ->and($ids('ordem=menor'))->toBe([$b->id, $c->id, $a->id]);
 
-    foreach (['ordem=nome', 'comprovante=talvez', 'data_inicio=01/02/2025', 'valor_min=-1'] as $invalido) {
+    foreach (['ordem=nome', 'comprovante=talvez', 'data_inicio=01/02/2025', 'valor_min=-1', 'valor_min=500&valor_max=100', 'data_inicio=2025-03-01&data_fim=2025-02-01', 'orgao_id=-1', 'fornecedor_id=0'] as $invalido) {
         $this->getJson("/api/despesas/paginado?{$invalido}")->assertUnprocessable();
     }
+    $this->getJson('/api/despesas/paginado?valor_min=500&valor_max=100')
+        ->assertUnprocessable()->assertJsonPath('message', 'O campo valor máximo deve ser maior ou igual a 500.');
+    $this->getJson('/api/despesas/paginado?valor_min=abc&valor_max=100')
+        ->assertUnprocessable()->assertJsonMissingValidationErrors(['valor_max']);
 });
 
 it('aplica os filtros aos totais', function () {

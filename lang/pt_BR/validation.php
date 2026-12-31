@@ -12,6 +12,7 @@ return [
     'exists' => 'O registro informado em :attribute não existe.',
     'file' => 'O campo :attribute deve ser um arquivo.',
     'gt' => ['numeric' => 'O campo :attribute deve ser maior que :value.'],
+    'gte' => ['numeric' => 'O campo :attribute deve ser maior ou igual a :value.'],
     'in' => 'O valor informado em :attribute não é uma opção válida.',
     'integer' => 'O campo :attribute deve ser um número inteiro.',
     'max' => [
@@ -24,6 +25,7 @@ return [
         'numeric' => 'O campo :attribute deve ser no mínimo :min.',
         'string' => 'O campo :attribute deve ter no mínimo :min caracteres.',
     ],
+    'numeric' => 'O campo :attribute deve ser um número.',
     'required' => 'O campo :attribute é obrigatório.',
     'string' => 'O campo :attribute deve ser um texto.',
     'unique' => 'Já existe um registro com este valor em :attribute.',

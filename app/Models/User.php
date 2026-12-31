@@ -50,8 +50,14 @@ class User extends Authenticatable
     /** O Sanctum recusa os tokens vencidos, mas não os apaga. */
     public function apagarTokensVencidos(): void
     {
-        if ($minutos = config('sanctum.expiration')) {
-            $this->tokens()->where('created_at', '<', now()->subMinutes($minutos))->delete();
-        }
+        $minutos = config('sanctum.expiration');
+
+        $this->tokens()->where(function (Builder $query) use ($minutos) {
+            $query->where('expires_at', '<', now());
+
+            if ($minutos) {
+                $query->orWhere('created_at', '<', now()->subMinutes($minutos));
+            }
+        })->delete();
     }
 }

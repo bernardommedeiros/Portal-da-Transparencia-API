@@ -14,8 +14,8 @@ Route::pattern('orgao', '[0-9]{1,18}');
 Route::pattern('fornecedor', '[0-9]{1,18}');
 Route::pattern('despesa', '[0-9]{1,18}');
 
-// O prefixo separa os contadores: sem ele, consultar o portal gasta as tentativas de login do visitante.
-Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1,login');
+// O limiter nomeado separa os contadores por IP e e-mail, fora do limite geral de consulta.
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::middleware('throttle:120,1')->group(function () {
     Route::get('despesas/{despesa}/comprovante', [ComprovanteController::class, 'show']);

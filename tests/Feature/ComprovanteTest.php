@@ -116,3 +116,45 @@ it('não deixa arquivo sem dono quando a gravação falha', function () {
 
     expect(Storage::allFiles())->toBe([]);
 });
+
+function pngComMetadados(): string
+{
+    ob_start();
+    imagepng(imagecreatetruecolor(20, 10));
+    $png = ob_get_clean();
+
+    $chunk = function (string $tipo, string $dados): string {
+        return pack('N', strlen($dados)).$tipo.$dados.pack('N', crc32($tipo.$dados));
+    };
+
+    $texto = $chunk('tEXt', "Author\0APARELHO-PNG");
+    $exif = $chunk('eXIf', "II*\0\x08\0\0\0GPS-PNG");
+    $tempo = $chunk('tIME', pack('nCCCCC', 2026, 12, 30, 10, 0, 0));
+
+    $caminho = tempnam(sys_get_temp_dir(), 'comprovante');
+    file_put_contents($caminho, substr($png, 0, 33).$texto.$exif.$tempo.substr($png, 33));
+
+    return $caminho;
+}
+
+it('remove metadados de PNG, recusa PNG corrompido e retorna 404 ao excluir sem arquivo', function () {
+    comoGestor();
+    $despesa = Despesa::factory()->create();
+    $rota = "/api/despesas/{$despesa->id}/comprovante";
+
+    $this->deleteJson($rota)->assertNotFound();
+
+    $this->post($rota, ['file' => new UploadedFile(pngComMetadados(), 'nota.png', 'image/png', test: true)])->assertCreated();
+    $resp = $this->get($rota)->assertOk()->assertHeader('ETag')->assertHeader('Cache-Control');
+    $publicada = $resp->streamedContent();
+    $etag = $resp->headers->get('ETag');
+
+    expect($publicada)->not->toContain('APARELHO-PNG')->not->toContain('GPS-PNG')->not->toContain('tEXt')->not->toContain('eXIf')->not->toContain('tIME');
+    expect(imagesx(imagecreatefromstring($publicada)))->toBe(20);
+    $this->get($rota, ['If-None-Match' => $etag])->assertStatus(304);
+
+    $corrompido = tempnam(sys_get_temp_dir(), 'comprovante');
+    file_put_contents($corrompido, "\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR");
+    $this->post($rota, ['file' => new UploadedFile($corrompido, 'ruim.png', 'image/png', test: true)], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonPath('message', 'A imagem está corrompida. Envie outro arquivo.');
+});
