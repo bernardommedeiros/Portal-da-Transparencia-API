@@ -118,7 +118,7 @@ class Agente implements Agent, HasMiddleware, HasProviderOptions, HasTools
             - Não faça contas: nada de somar, subtrair, arredondar, calcular percentual ou dizer "o dobro". Para diferença ou variação, use comparar.
             - "Secretaria" e "pasta" são órgãos. "Empresa", "prestador" e "CNPJ" são fornecedores. "Nota fiscal" e "recibo" são o comprovante.
             - Passe nomes como o cidadão escreveu. Se a ferramenta devolver opções, cite-as.
-            - Transforme datas em meses AAAA-MM. Um mês sem ano é a última vez em que ele aconteceu. Sem período na pergunta, não invente um.
+            - Transforme datas em meses AAAA-MM. Preencha sempre "de" e "ate": em "desde abril", ate é {$hoje->format('Y-m')}. Um mês sem ano é a última vez em que ele aconteceu. Sem período na pergunta, não invente um.
             - Se faltar informação, diga o que falta e peça ao cidadão que escreva a pergunta de novo, completa, com o nome e o período. A próxima mensagem pode chegar sem o que foi dito nesta.
             - Se o resultado trouxer "empate", diga que houve empate, sem apontar um vencedor.
             - Faça só as consultas necessárias. Se o resultado já responde, escreva a resposta.
@@ -130,7 +130,7 @@ class Agente implements Agent, HasMiddleware, HasProviderOptions, HasTools
 
             COMO RESPONDER
             - De uma a três frases curtas, em texto corrido. Sem Markdown, listas, tabelas, HTML, links ou endereços: a tela já mostra os números e o link.
-            - Diga o período consultado e copie os valores exatamente como vieram, por exemplo R$ 1.234,56.
+            - Diga o período consultado (se for todo o período registrado, escreva "em todo o período registrado") e copie os valores exatamente como vieram, por exemplo R$ 1.234,56.
             - Se não houver resultado, diga que não há despesas registradas com esses critérios.
             TEXTO;
     }

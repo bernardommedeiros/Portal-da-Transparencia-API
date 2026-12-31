@@ -107,7 +107,8 @@ class ResumirGastos extends Ferramenta
 
         // sortBy mantém a ordem dos empates, então vale o mês mais antigo.
         $maior = $meses->sortByDesc('total')->first();
-        $menor = $meses->sortBy('total')->first();
+        $menor = $meses->where('total', '>', 0)->sortBy('total')->first();
+        $semDespesas = $meses->where('total', '<=', 0)->map(fn (array $m) => Formato::mes($m['mes']))->values()->all();
         $geral = $this->totais->geral($recorte->filtros());
         $empatados = $meses->where('total', $maior['total'])->map(fn (array $m) => Formato::mes($m['mes']))->values()->all();
         $ressalva = self::mesIncompleto($recorte);
@@ -125,7 +126,9 @@ class ResumirGastos extends Ferramenta
                 ...self::avisar($ressalva),
                 ...(count($empatados) > 1 ? ['empate' => Formato::lista($empatados).' têm o mesmo total. Diga que empataram; nenhum está na frente.'] : []),
                 'mes_de_maior_gasto' => $linha($maior),
-                'mes_de_menor_gasto' => $linha($menor),
+                ...($semDespesas !== []
+                    ? ['meses_sem_despesas' => Formato::lista($semDespesas), 'mes_de_menor_gasto_entre_os_com_despesas' => $linha($menor)]
+                    : ['mes_de_menor_gasto' => $linha($menor)]),
                 'meses' => $meses->map($linha)->all(),
             ],
             recorte: $recorte->descrever(),
