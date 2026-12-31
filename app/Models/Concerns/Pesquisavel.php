@@ -39,16 +39,21 @@ trait Pesquisavel
 
     protected static function ouContem(Builder $query, string $coluna, string $palavra): void
     {
+        $contem = fn (Builder $q) => $q->orWhereRaw(Texto::colunaSimplificada($coluna)." LIKE ? ESCAPE '!'", [Texto::contendo($palavra)]);
+
         // Sem login, o CPF escrito no texto fica fora da busca: testar número por número revelaria os dígitos.
-        if (preg_match('/\d/', $palavra) && ! Acesso::gestor()) {
-            $query->orWhereRaw(
-                Texto::colunaSimplificada("REGEXP_REPLACE({$coluna}, ?, ' ', 'g')")." LIKE ? ESCAPE '!'",
-                [DadosPessoais::FORMATO_CPF, Texto::contendo($palavra)],
-            );
+        // Quem reconhece o CPF é a mesma função que o esconde na resposta; uma regra à parte no banco deixaria brechas.
+        if (preg_match('/\p{N}/u', $palavra) && ! Acesso::gestor()) {
+            $ids = $contem($query->getModel()->newQuery())
+                ->pluck($coluna, 'id')
+                ->filter(fn (string $texto) => str_contains(Texto::simplificar(DadosPessoais::semCpf($texto)), $palavra))
+                ->keys();
+
+            $query->orWhereIntegerInRaw('id', $ids->all());
 
             return;
         }
 
-        $query->orWhereRaw(Texto::colunaSimplificada($coluna)." LIKE ? ESCAPE '!'", [Texto::contendo($palavra)]);
+        $contem($query);
     }
 }

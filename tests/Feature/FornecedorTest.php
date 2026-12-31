@@ -97,6 +97,18 @@ it('não deixa descobrir o CPF pela busca pública', function () {
     expect($total('/api/fornecedores/paginado'))->toBe(1)->and($total('/api/despesas/paginado'))->toBe(1);
 });
 
+it('não revela pela busca os dígitos de um CPF escrito com sinais incomuns', function (string $cpf) {
+    $pessoa = Fornecedor::factory()->create(['name' => "Ana Souza {$cpf}, sala 77", 'document' => '11222333000181']);
+    Despesa::factory()->for($pessoa)->for(Orgao::factory()->create(['name' => 'Gabinete']))->create(['descricao' => "Diária {$cpf}, nota 4821"]);
+    $total = fn (string $rota, string $busca) => $this->getJson("/api/{$rota}/paginado?search=".urlencode($busca))->assertOk()->json('total');
+
+    foreach (['529', '982', '247', '25', mb_substr($cpf, 0, 3), $cpf] as $busca) {
+        expect([$total('fornecedores', "ana {$busca}"), $total('despesas', "diaria {$busca}")])->toBe([0, 0]);
+    }
+    expect([$total('fornecedores', 'ana 77'), $total('despesas', 'diaria 4821')])->toBe([1, 1]);
+})->with(['529.982.247/25', "529\u{A0}982\u{A0}247\u{A0}25", "529\u{2007}982\u{2007}247\u{2007}25", "529\u{85}982\u{85}247\u{85}25", "529\u{2011}982\u{2011}247\u{2212}25",
+    "529\u{200B}98224725", '５２９.９８２.２４７-２５', '5 2 9 9 8 2 2 4 7 2 5']);
+
 it('esconde de quem não tem login o CPF escrito em nome ou descrição', function () {
     $orgao = Orgao::factory()->create(['name' => 'Gabinete 52998224725']);
     $pessoa = Fornecedor::factory()->create(['name' => 'Ana Souza 529.982.247-25', 'document' => '11222333000181']);
