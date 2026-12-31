@@ -2,14 +2,21 @@
 
 namespace App\Services\Assistente\Ferramentas;
 
+use App\Models\Fornecedor;
+use App\Models\Orgao;
 use App\Services\Assistente\PerguntasSugeridas;
+use App\Services\Assistente\Recorte;
 use App\Services\Assistente\Resultado;
+use App\Support\DadosPessoais;
 use App\Support\EnderecoDoApp;
 use App\Support\Formato;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Support\Collection;
 
 class Ranking extends Ferramenta
 {
+    private const MAXIMO_DE_NOMES = 3;
+
     public function nome(): string
     {
         return 'ranking';
@@ -63,15 +70,23 @@ class Ranking extends Ferramenta
         $menos = ($dados['ordem'] ?? 'maior') === 'menor';
         $itens = ($menos ? $linhas->reverse() : $linhas)->take((int) ($dados['limite'] ?? 5))->values();
         $primeiro = $itens[0];
-        $verbo = ($menos ? 'menos' : 'mais').($por === 'orgao' ? ' gastou' : ' recebeu');
+        $empatados = $linhas->where('total', $primeiro['total'])->pluck('quem.nome')->all();
+        $intensidade = $menos ? 'menos' : 'mais';
+        $verbo = $por === 'orgao' ? 'gast' : 'receb';
+        $valor = Formato::moeda($primeiro['total']).', ou '.Formato::porcento($primeiro['fracao']).' do total consultado';
+        $ressalva = $menos ? $this->semDespesas($por, $recorte, $todos) : null;
 
         return new Resultado(
-            frase: "{$recorte->emPeriodo()}, {$primeiro['quem']['nome']} foi quem {$verbo}: ".Formato::moeda($primeiro['total']).', ou '.Formato::porcento($primeiro['fracao']).' do total consultado.',
+            frase: count($empatados) === 1
+                ? "{$recorte->emPeriodo()}, {$primeiro['quem']['nome']} foi quem {$intensidade} {$verbo}".($por === 'orgao' ? 'ou' : 'eu').": {$valor}."
+                : "{$recorte->emPeriodo()}, ".self::resumirNomes($empatados)." empataram como quem {$intensidade} {$verbo}".($por === 'orgao' ? 'ou' : 'eu').": {$valor}, cada.",
             dados: [
                 'consultado' => $recorte->descrever(),
                 'total' => Formato::moeda($geral['total']),
                 'quantidade' => $geral['quantidade'],
                 $por === 'orgao' ? 'orgaos_com_despesas' : 'fornecedores_com_despesas' => $todos->count(),
+                ...(count($empatados) > 1 ? ['empate' => self::resumirNomes($empatados).' têm o mesmo total. Diga que empataram; nenhum está na frente.'] : []),
+                ...self::avisar($ressalva),
                 'itens' => $itens->map(fn (array $item) => [
                     'posicao' => $item['posicao'],
                     'nome' => $item['quem']['nome'],
@@ -88,6 +103,42 @@ class Ranking extends Ferramenta
                 ? ['rotulo' => $por === 'orgao' ? 'Ver todos os órgãos' : 'Ver todos os fornecedores', 'rota' => EnderecoDoApp::TODOS[$por]]
                 : $this->conferir($recorte, $geral['quantidade']),
             sugestoes: [$por === 'orgao' ? PerguntasSugeridas::QUEM_MAIS_RECEBEU : PerguntasSugeridas::ORGAO_QUE_MAIS_GASTOU, PerguntasSugeridas::MES_A_MES],
+            ressalva: $ressalva,
         );
+    }
+
+    /**
+     * Quem não gastou nada não entra no quadro, mas a tela que o cidadão abre em seguida mostra.
+     *
+     * @param  Collection<int, array{quem: Orgao|Fornecedor, total: float, quantidade: int}>  $comDespesas
+     */
+    private function semDespesas(string $por, Recorte $recorte, Collection $comDespesas): ?string
+    {
+        // Com um órgão escolhido no filtro, os outros não foram consultados.
+        if ($por === 'orgao' ? $recorte->orgao : $recorte->fornecedor) {
+            return null;
+        }
+
+        $outros = ($por === 'orgao' ? Orgao::query() : Fornecedor::query())->whereIntegerNotInRaw('id', $comDespesas->pluck('quem.id')->all());
+        $quantos = $outros->count();
+
+        if ($quantos === 0) {
+            return null;
+        }
+
+        [$um, $varios] = $por === 'orgao' ? ['órgão', 'órgãos'] : ['fornecedor', 'fornecedores'];
+        $nomes = $quantos > self::MAXIMO_DE_NOMES ? '' : ': '.Formato::lista(
+            array_values($outros->orderBy('name')->get()->map(fn (Orgao|Fornecedor $quem) => DadosPessoais::esconder($quem->name))->all())
+        );
+
+        return 'A lista só tem quem aparece em alguma despesa; nesta consulta, '.Formato::plural($quantos, "{$um} não teve", "{$varios} não tiveram")." nenhuma{$nomes}.";
+    }
+
+    /** @param list<string> $nomes */
+    private static function resumirNomes(array $nomes): string
+    {
+        return count($nomes) > self::MAXIMO_DE_NOMES
+            ? Formato::lista([...array_slice($nomes, 0, self::MAXIMO_DE_NOMES), 'mais '.(count($nomes) - self::MAXIMO_DE_NOMES)])
+            : Formato::lista($nomes);
     }
 }

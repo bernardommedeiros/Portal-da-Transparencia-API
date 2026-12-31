@@ -16,7 +16,7 @@ class Entidades
     private const LIGACOES = ['a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'das', 'dos'];
 
     /** Fazem parte de muitos nomes ou são só o jeito de falar: "a pasta da Saúde", "a empresa MedVida". */
-    private const GENERICAS = ['secretaria', 'ministerio', 'orgao', 'pasta', 'municipal', 'estadual', 'empresa', 'fornecedor', 'cnpj', 'ltda', 'me', 'sa', 's.a.', 's/a'];
+    public const GENERICAS = ['secretaria', 'ministerio', 'orgao', 'pasta', 'municipal', 'estadual', 'empresa', 'fornecedor', 'cnpj', 'ltda', 'me', 'sa', 's.a.', 's/a'];
 
     private const CNPJ = '~(?<![0-9A-Z])[0-9A-Z]{2}\.?[0-9A-Z]{3}\.?[0-9A-Z]{3}/?[0-9A-Z]{4}-?\d{2}(?![0-9A-Z])~i';
 
@@ -71,16 +71,27 @@ class Entidades
             $achados = $this->comPalavras($consulta, $marcantes);
         }
 
-        $achados = $this->maisParecidos($achados, $nome, $palavras);
+        $parecidos = $this->maisParecidos($achados, $nome, $palavras);
 
         return match (true) {
-            $achados->isEmpty() => throw new ConsultaRecusada("Nenhum {$tipo} do portal tem esse nome. Diga isso e sugira outro nome, ou use o filtro \"busca\"."),
-            $achados->count() > 1 => throw new ConsultaRecusada(
-                "Há mais de um {$tipo} com esse nome. Pergunte ao cidadão qual é: ".
-                $achados->take(self::MAXIMO_DE_OPCOES)->map(fn (Orgao|Fornecedor $quem) => self::nomear($quem))->implode('; ').'.'
+            $parecidos->isEmpty() && $achados->isNotEmpty() => throw new ConsultaRecusada(
+                "Nenhum {$tipo} do portal tem exatamente esse nome. Pergunte ao cidadão se é um destes: ".implode('; ', self::nomes($achados)).'.', self::nomes($achados),
             ),
-            default => $achados->sole()->id,
+            $achados->isEmpty() => throw new ConsultaRecusada("Nenhum {$tipo} do portal tem esse nome. Diga isso e sugira outro nome, ou use o filtro \"busca\"."),
+            $parecidos->count() > 1 => throw new ConsultaRecusada(
+                "Há mais de um {$tipo} com esse nome. Pergunte ao cidadão qual é: ".implode('; ', self::nomes($parecidos)).'.', self::nomes($parecidos),
+            ),
+            default => $parecidos->sole()->id,
         };
+    }
+
+    /**
+     * @param  Collection<int, covariant Orgao|Fornecedor>  $achados
+     * @return list<string>
+     */
+    private static function nomes(Collection $achados): array
+    {
+        return array_values($achados->take(self::MAXIMO_DE_OPCOES)->map(fn (Orgao|Fornecedor $quem) => self::nomear($quem))->all());
     }
 
     /**
@@ -120,6 +131,6 @@ class Entidades
 
         $ids = $exatos ?: $parecidos;
 
-        return $ids ? $achados->whereIn('id', $ids)->values() : $achados;
+        return $achados->whereIn('id', $ids)->values();
     }
 }

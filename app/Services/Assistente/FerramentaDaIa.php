@@ -38,6 +38,8 @@ class FerramentaDaIa implements Tool
         try {
             $resultado = $this->ferramenta->executar($request->all());
         } catch (ConsultaRecusada $e) {
+            array_push($this->conversa->opcoes, ...$e->opcoes);
+
             return self::json(['erro' => $e->getMessage()]);
         } catch (Throwable $e) {
             Log::error('assistente: a consulta falhou', ['ferramenta' => $this->ferramenta->nome(), 'erro' => $e::class]);

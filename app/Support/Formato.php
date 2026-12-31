@@ -36,11 +36,21 @@ final class Formato
         return $data->day.' de '.self::mes($data->format('Y-m'));
     }
 
+    /** @param list<string> $itens "a", "a e b" ou "a, b e c". */
+    public static function lista(array $itens): string
+    {
+        $ultimo = array_pop($itens);
+
+        return $itens ? implode(', ', $itens)." e {$ultimo}" : (string) $ultimo;
+    }
+
     /** "da Secretaria de Saúde", mas "do Gabinete". */
     public static function comArtigo(string $nome, string $preposicao = ''): string
     {
-        $primeira = Texto::simplificar(explode(' ', $nome)[0]);
+        // "Procuradoria-Geral" e "Vice-Governadoria" valem pela palavra principal.
+        $primeira = preg_split('/[\s-]/u', (string) preg_replace('/^vice-/', '', Texto::simplificar($nome)))[0];
+        $feminina = preg_match('/(a|cao|sao|dade|gestao|rede|sede)$/D', $primeira) && ! preg_match('/(programa|sistema)$/D', $primeira);
 
-        return $preposicao.(preg_match('/(a|cao|sao)$/D', $primeira) ? 'a ' : 'o ').$nome;
+        return $preposicao.($feminina ? 'a ' : 'o ').$nome;
     }
 }

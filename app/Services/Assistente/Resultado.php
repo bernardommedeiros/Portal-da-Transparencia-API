@@ -15,6 +15,7 @@ final readonly class Resultado
      * @param  array<string, mixed>|null  $quadro
      * @param  array{rotulo: string, rota: string}|null  $conferir
      * @param  list<string>  $sugestoes
+     * @param  string|null  $ressalva  Frase que o cidadão precisa ler junto da resposta, escreva a IA o que escrever.
      */
     public function __construct(
         public string $frase,
@@ -24,13 +25,14 @@ final readonly class Resultado
         public ?array $quadro = null,
         public ?array $conferir = null,
         public array $sugestoes = [],
+        public ?string $ressalva = null,
     ) {}
 
     /** @return array<string, mixed> */
     public function responder(string $texto, string $pergunta): array
     {
         return Arr::whereNotNull([
-            'texto' => $texto,
+            'texto' => implode(' ', array_filter([$texto, $this->ressalva])),
             'recorte' => $this->recorte,
             'quadro' => $this->quadro,
             'conferir' => $this->conferir,

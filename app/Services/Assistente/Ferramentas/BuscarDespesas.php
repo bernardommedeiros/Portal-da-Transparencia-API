@@ -59,8 +59,12 @@ class BuscarDespesas extends Ferramenta
             ->map(self::citar(...));
 
         $primeira = $itens->firstOrFail();
-        $destaque = match ($ordem) {
-            'recente' => 'A mais recente é',
+        $empatadas = $ordem === 'recente' ? 1 : $this->totais->geral([
+            ...$recorte->filtros(), 'valor_min' => $primeira['valor'], 'valor_max' => $primeira['valor'],
+        ])['quantidade'];
+        $destaque = match (true) {
+            $ordem === 'recente' => 'A mais recente é',
+            $empatadas > 1 => "{$empatadas} despesas empatam com o {$ordem} valor. Uma delas é",
             default => "A {$ordem} é",
         };
         $resto = $quantidade === 1
@@ -73,6 +77,7 @@ class BuscarDespesas extends Ferramenta
                 'consultado' => $recorte->descrever(),
                 'soma_de_todas' => Formato::moeda($soma),
                 'quantidade' => $quantidade,
+                ...($empatadas > 1 ? ['empate' => "{$empatadas} despesas têm o {$ordem} valor. Diga que empataram; nenhuma está na frente."] : []),
                 'itens' => $itens->map(fn (array $item) => [
                     'id' => $item['id'],
                     'descricao' => $item['descricao'],

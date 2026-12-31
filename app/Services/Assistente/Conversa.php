@@ -14,6 +14,9 @@ class Conversa
     /** @var list<Resultado> */
     public array $resultados = [];
 
+    /** @var list<string> Nomes oferecidos ao cidadão quando o que ele escreveu não bastou. */
+    public array $opcoes = [];
+
     /** @var list<string> */
     public array $ferramentas = [];
 

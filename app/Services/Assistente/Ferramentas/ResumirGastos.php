@@ -109,15 +109,21 @@ class ResumirGastos extends Ferramenta
         $maior = $meses->sortByDesc('total')->first();
         $menor = $meses->sortBy('total')->first();
         $geral = $this->totais->geral($recorte->filtros());
+        $empatados = $meses->where('total', $maior['total'])->map(fn (array $m) => Formato::mes($m['mes']))->values()->all();
+        $ressalva = self::mesIncompleto($recorte);
         $linha = fn (array $m) => ['mes' => Formato::mes($m['mes']), 'total' => Formato::moeda($m['total'])];
 
         return new Resultado(
-            frase: ucfirst(Formato::mes($maior['mes'])).' foi o mês com mais gastos: '.Formato::moeda($maior['total']).'.',
+            frase: count($empatados) === 1
+                ? ucfirst($empatados[0]).' foi o mês com mais gastos: '.Formato::moeda($maior['total']).'.'
+                : ucfirst(Formato::lista($empatados)).' empataram como os meses com mais gastos: '.Formato::moeda($maior['total']).' em cada.',
             dados: [
                 'consultado' => $recorte->descrever(),
-                ...($pedido->de !== null && $recorte->de !== $pedido->de ? ['aviso' => 'O período pedido é maior: estes são só os últimos 12 meses dele.'] : []),
+                ...($pedido->de !== null && $recorte->de !== $pedido->de ? ['periodo' => 'O período pedido é maior: estes são só os últimos 12 meses dele.'] : []),
                 'total' => Formato::moeda($geral['total']),
                 'quantidade' => $geral['quantidade'],
+                ...self::avisar($ressalva),
+                ...(count($empatados) > 1 ? ['empate' => Formato::lista($empatados).' têm o mesmo total. Diga que empataram; nenhum está na frente.'] : []),
                 'mes_de_maior_gasto' => $linha($maior),
                 'mes_de_menor_gasto' => $linha($menor),
                 'meses' => $meses->map($linha)->all(),
@@ -127,6 +133,7 @@ class ResumirGastos extends Ferramenta
             quadro: ['tipo' => 'meses', 'meses' => $meses->all()],
             conferir: $this->conferir($recorte, $geral['quantidade']),
             sugestoes: ['Quais foram as maiores despesas de '.Formato::mes($maior['mes']).'?', PerguntasSugeridas::ORGAO_QUE_MAIS_GASTOU],
+            ressalva: $ressalva,
         );
     }
 }

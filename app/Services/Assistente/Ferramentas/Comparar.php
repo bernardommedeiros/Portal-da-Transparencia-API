@@ -8,7 +8,6 @@ use App\Services\Assistente\Recorte;
 use App\Services\Assistente\Resultado;
 use App\Support\Formato;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Support\Arr;
 
 class Comparar extends Ferramenta
 {
@@ -21,12 +20,12 @@ class Comparar extends Ferramenta
 
     public function descricao(): string
     {
-        return 'Compara dois órgãos, duas empresas ou dois períodos e já traz a diferença e a variação. Use sempre que a pergunta disser "mais que", "menos que", "aumentou" ou "compare".';
+        return 'Compara dois órgãos, duas empresas, dois assuntos ou dois períodos e já traz a diferença e a variação. Use sempre que a pergunta disser "mais que", "menos que", "aumentou" ou "compare". Repita nos dois lados o filtro que vale para ambos.';
     }
 
     public function parametros(JsonSchema $schema): array
     {
-        $lado = fn () => $schema->object(Arr::only(self::parametrosDosFiltros($schema), ['orgao', 'fornecedor', 'de', 'ate']))->required();
+        $lado = fn () => $schema->object(self::parametrosDosFiltros($schema))->required();
 
         return ['primeiro' => $lado(), 'segundo' => $lado()];
     }
@@ -36,8 +35,8 @@ class Comparar extends Ferramenta
         $regras = [];
 
         foreach (self::LADOS as $lado) {
-            $regras[$lado] = ['present', 'array:orgao,fornecedor,de,ate'];
-            foreach (Arr::only(self::regrasDosFiltros(), ['orgao', 'fornecedor', 'de', 'ate']) as $campo => $regra) {
+            $regras[$lado] = ['present', 'array:'.implode(',', array_keys(self::regrasDosFiltros()))];
+            foreach (self::regrasDosFiltros() as $campo => $regra) {
                 $regras["{$lado}.{$campo}"] = ['sometimes', ...$regra];
             }
         }
@@ -57,6 +56,7 @@ class Comparar extends Ferramenta
         [$maior, $menor] = $lados[1]['total'] > $lados[0]['total'] ? array_reverse($lados) : $lados;
         $diferenca = round($maior['total'] - $menor['total'], 2);
         $comuns = array_values(array_intersect($recortes[0]->descrever(), $recortes[1]->descrever()));
+        $ressalva = $recortes[0]->periodo() === $recortes[1]->periodo() ? null : self::mesIncompleto(...$recortes);
 
         return new Resultado(
             frase: $diferenca === 0.0
@@ -69,12 +69,30 @@ class Comparar extends Ferramenta
                 'segundo' => $this->resumo($lados[1], $lados[0]),
                 'diferenca' => Formato::moeda($diferenca),
                 'maior' => $diferenca === 0.0 ? 'os dois são iguais' : $maior['nome'],
+                ...self::avisar($ressalva),
             ],
-            recorte: $comuns ?: ['todos os órgãos'],
+            recorte: $comuns ?: $this->semNadaEmComum($recortes, $lados),
             contexto: ['assunto' => 'comparacao', 'recortes' => $recortes],
             quadro: ['tipo' => 'comparacao', 'lados' => $lados],
             sugestoes: [PerguntasSugeridas::MES_A_MES, PerguntasSugeridas::QUEM_MAIS_RECEBEU],
+            ressalva: $ressalva,
         );
+    }
+
+    /**
+     * @param  list<Recorte>  $recortes
+     * @param  list<array<string, mixed>>  $lados
+     * @return list<string>
+     */
+    private function semNadaEmComum(array $recortes, array $lados): array
+    {
+        foreach ($recortes as $recorte) {
+            if ($recorte->orgao || $recorte->fornecedor) {
+                return array_column($lados, 'nome');
+            }
+        }
+
+        return ['todos os órgãos'];
     }
 
     /** @return array{nome: string, quem?: array<string, mixed>, total: float, quantidade: int, rota: string} */
@@ -119,6 +137,6 @@ class Comparar extends Ferramenta
     /** "Abril de 2026" vira "abril de 2026"; um nome próprio fica como está. */
     private static function noMeioDaFrase(string $nome): string
     {
-        return preg_match('/^\p{Lu}\p{Ll}+ de 20\d\d/u', $nome) ? mb_strtolower(mb_substr($nome, 0, 1)).mb_substr($nome, 1) : $nome;
+        return preg_match('/^(\p{Lu}\p{Ll}+ de 20\d\d|Busca por|A partir de R|Até R|(Com|Sem) comprovante|Todo o período|Total geral)/u', $nome) ? mb_strtolower(mb_substr($nome, 0, 1)).mb_substr($nome, 1) : $nome;
     }
 }

@@ -70,7 +70,7 @@ abstract class Ferramenta
 
         $validacao = Validator::make($argumentos, $regras, [
             'regex' => 'O campo :attribute deve ser um mês no formato AAAA-MM.',
-            'array' => 'O campo :attribute só aceita orgao, fornecedor, de e ate.',
+            'array' => 'O campo :attribute só aceita: '.implode(', ', array_keys(self::regrasDosFiltros())).'.',
             'boolean' => 'O campo :attribute deve ser verdadeiro ou falso.',
         ]);
 
@@ -176,6 +176,26 @@ abstract class Ferramenta
     protected static function mesAtual(): string
     {
         return today(Despesa::FUSO)->format('Y-m');
+    }
+
+    /** Comparar um mês pela metade com um inteiro engana, então a resposta sempre avisa. */
+    protected static function mesIncompleto(Recorte ...$recortes): ?string
+    {
+        $atual = self::mesAtual();
+
+        foreach ($recortes as $recorte) {
+            if ($recorte->de !== null && $recorte->de <= $atual && $recorte->ate >= $atual) {
+                return ucfirst(Formato::mes($atual)).' ainda não terminou.';
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{aviso?: string} O que a IA precisa saber da ressalva, sem escrevê-la de novo. */
+    protected static function avisar(?string $ressalva): array
+    {
+        return $ressalva === null ? [] : ['aviso' => "{$ressalva} O portal já acrescenta esta frase à resposta: não a repita."];
     }
 
     /**
