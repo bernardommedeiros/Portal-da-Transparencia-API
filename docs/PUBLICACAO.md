@@ -1,6 +1,6 @@
 # Publicação da API
 
-Nada foi publicado ainda. Este guia traz a hospedagem recomendada, o passo a passo e as conferências finais.
+A API está publicada na Railway desde 31/12/2026. Este guia traz a hospedagem recomendada, o passo a passo e as conferências finais.
 
 ## Hospedagem recomendada: Railway, plano Free
 
@@ -55,7 +55,7 @@ A API responde em `http://localhost:8080/api/orgaos`. O gestor do ensaio é `ges
 | `AWS_DEFAULT_REGION` | `auto` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` 🔑 | Aba *Credentials* do bucket |
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `false`, a menos que a aba *Credentials* indique *path-style* |
-| `CRIAR_DADOS_DEMO` | `true` só na primeira vez |
+| `CRIAR_DADOS_DEMO` | `true` só na primeira vez; cria também os comprovantes de exemplo no bucket |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` 🔑 | Acesso do gestor, com uma senha forte |
 
 🔑 é secreta: fica só no painel, nunca no repositório. A lista completa, com as opcionais, está em [`.env.producao.example`](../.env.producao.example).
@@ -73,6 +73,14 @@ Antes de uma migration que apague ou transforme dados, faça uma cópia do banco
 O disco da hospedagem é apagado a cada publicação, por isso os arquivos vão para um bucket. Ele deve ser **privado**: quem entrega os comprovantes ao app é a API.
 
 Qualquer serviço compatível com S3 funciona, só trocando as variáveis `AWS_*`. No Neon, use `AWS_USE_PATH_STYLE_ENDPOINT=true`.
+
+Se a demonstração foi criada antes de existirem comprovantes de exemplo, rode uma vez, no terminal do serviço:
+
+```bash
+php artisan demo:comprovantes
+```
+
+Ele não toca em despesa cadastrada ou editada por um gestor, e pode ser repetido.
 
 ## Acesso do app (CORS)
 
