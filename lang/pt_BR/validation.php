@@ -26,6 +26,7 @@ return [
         'string' => 'O campo :attribute deve ter no mínimo :min caracteres.',
     ],
     'numeric' => 'O campo :attribute deve ser um número.',
+    'present' => 'O campo :attribute é obrigatório.',
     'required' => 'O campo :attribute é obrigatório.',
     'string' => 'O campo :attribute deve ser um texto.',
     'unique' => 'Já existe um registro com este valor em :attribute.',

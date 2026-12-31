@@ -11,7 +11,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
-/** @property Carbon $data_despesa */
+/**
+ * @property Carbon $data_despesa
+ * @property Orgao $orgao
+ * @property Fornecedor $fornecedor
+ */
 class Despesa extends Model
 {
     /** @use HasFactory<DespesaFactory> */
