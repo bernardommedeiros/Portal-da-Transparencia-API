@@ -17,6 +17,15 @@ API REST em Laravel para consulta e gestão de despesas públicas. É o backend 
 
 ## Como rodar
 
+A versão atual está na branch `dev`:
+
+```bash
+git clone -b dev https://github.com/bernardommedeiros/Portal-da-Transparencia-API.git
+cd Portal-da-Transparencia-API
+```
+
+Com a API no ar, suba o app pelo [README dele](https://github.com/bernardommedeiros/Portal-da-Transparencia-Mobile/tree/dev#-rodar-app-e-api-no-computador).
+
 ### Com Docker
 
 ```bash
@@ -29,9 +38,22 @@ A API sobe em `http://localhost:8000`, já com dados de demonstração. A senha 
 docker compose logs api
 ```
 
+Se perder a senha, defina outra com a API no ar:
+
+```bash
+docker compose exec api php artisan gestor:definir gestor@example.com
+```
+
 ### Sem Docker
 
-Requer PHP 8.3 com `pdo_pgsql`, Composer e um PostgreSQL com o banco e o usuário descritos no `.env.example`.
+Requer PHP 8.3 com `pdo_pgsql`, Composer e um PostgreSQL com o banco e o usuário descritos no `.env.example`. Para criar os dois, entre no `psql` como administrador e rode:
+
+```sql
+CREATE USER portal PASSWORD 'portal';
+CREATE DATABASE portal_transparencia OWNER portal;
+```
+
+Depois, na pasta do projeto:
 
 ```bash
 composer setup
