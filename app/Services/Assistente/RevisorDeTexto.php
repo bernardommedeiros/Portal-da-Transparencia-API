@@ -3,164 +3,67 @@
 namespace App\Services\Assistente;
 
 use App\Support\DadosPessoais;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
- * Confere o que a IA escreveu antes de mostrar. O texto sai simples, e todo número dele precisa ter vindo
- * das consultas desta pergunta; senão entra a frase pronta do servidor.
+ * Confere o que a IA escreveu antes de mostrar. O texto sai simples, e na dúvida sobre qualquer número entra
+ * a frase pronta do servidor.
  */
 class RevisorDeTexto
 {
     private const NAO_CONFIRMADO = 'Não consegui confirmar essa resposta nos dados do portal. Tente perguntar sobre um órgão, uma empresa ou um período.';
 
-    private const NUMERO = '(\d[\d.]*(?:,\d+)?)';
-
-    private const ESCALA = '(?:\s*(mil|milhão|milhões|bilhão|bilhões)\b)?';
-
-    /** Conta ou valor por extenso, que não dá para conferir. */
-    private const SEM_CONFERENCIA = '/\b(dobro|triplo|metade|(\d|duas|três|quatro|cinco|dez)\s+vezes)\b|(?<!\d )(?<!\d)\b(mil|milhão|milhões|bilhão|bilhões|cem|centos?|\p{L}+(entos|enta))\s+(de\s+)?reais\b/iu';
-
-    /** O que nas consultas é texto do banco ou do cidadão, e por isso não prova número nenhum. */
-    private const TEXTOS = ['consultado', 'nome', 'descricao', 'orgao', 'fornecedor', 'maior', 'id', 'posicao', 'data'];
+    /** Sem caminho depois, "fim.Depois" é só falta de espaço: valem os finais de endereço mais comuns. */
+    private const FINAIS_DE_ENDERECO = 'com|org|net|gov|edu|mil|br|io|app|dev|info|site|online|store|shop|xyz|top|club|biz|link|click|live|ly|gl|gg|tv|cc|me|co|ai|ru|cn|tk|pt|eu|uk';
 
     /**
      * @param  list<Resultado>  $resultados
+     * @param  list<string>  $opcoes  Nomes que as consultas ofereceram para o cidadão escolher.
      * @return array{string, ?Resultado} O texto e a consulta que ele explica.
      */
-    public function revisar(string $texto, array $resultados): array
+    public function revisar(string $texto, array $resultados, array $opcoes = []): array
     {
         $texto = $this->simplificar($texto);
-        $citados = $this->numeros($this->semNomes($texto, $resultados));
-        $semConferencia = preg_match(self::SEM_CONFERENCIA, $texto) === 1;
+        $provas = new Provas($resultados, $opcoes);
+        $numeros = $provas->numerosDoTexto($texto);
 
         if ($resultados === []) {
-            return [$texto !== '' && $citados === [] && ! $semConferencia ? $texto : self::NAO_CONFIRMADO, null];
+            return [$texto !== '' && $numeros === [] ? $texto : self::NAO_CONFIRMADO, null];
         }
 
-        $permitidos = array_map($this->numerosDe(...), $resultados);
-        $escolhido = $this->maisCitado($citados, $resultados, $permitidos);
-        $confere = $texto !== '' && ! $semConferencia && array_diff($citados, ...[array_merge(...$permitidos)]) === [];
+        $escolhido = $provas->maisCitado($numeros ?? []);
+        // Trocar os lados de uma comparação muda tudo, e o texto da IA não ganha nada da frase pronta.
+        $temComparacao = in_array('comparacao', array_map(fn (Resultado $r) => $r->contexto['assunto'], $resultados), true);
+        $confere = $texto !== '' && ! $temComparacao && $numeros !== null
+            && $provas->confirmam($numeros) && $provas->dizemOMesmoDono($texto) && $this->contaOEmpate($texto, $escolhido);
 
         return [$confere ? $texto : $escolhido->frase, $escolhido];
     }
 
+    private function contaOEmpate(string $texto, Resultado $resultado): bool
+    {
+        return ! isset($resultado->dados['empate']) || preg_match('/empat|mesm[oa] (?:valor|total)|igua(?:l|is)\b/iu', $texto) === 1;
+    }
+
     private function simplificar(string $texto): string
     {
-        $texto = html_entity_decode($texto, ENT_QUOTES | ENT_HTML5);
+        // Repete porque "&amp;lt;" e "<<b>b>" só mostram a marcação depois da primeira limpeza.
+        do {
+            $antes = $texto;
+            $texto = (string) preg_replace('~</?[a-z!][^<>]*>~iu', '', html_entity_decode($texto, ENT_QUOTES | ENT_HTML5));
+        } while ($texto !== $antes);
+
         $texto = (string) preg_replace([
             '/!\[[^\]]*\]\([^)]*\)/u',
             '/\[([^\]]*)\]\([^)]*\)/u',
-            '~</?[a-z!][^>]*>~iu',
             '~\b[a-z][a-z0-9+.-]*://\S+|\b(?:www\.|mailto:|javascript:)\S+~iu',
-            '~\b(?:[\w-]+\.)+(?:com|org|net|gov|edu|io|app|dev|info|site)(?:\.[a-z]{2})?\b(?:/\S*)?~iu',
+            '~(?<![\p{L}\d@.-])(?:[\p{L}\d](?:[\p{L}\d-]*[\p{L}\d])?\.)+(?:[a-z]{2,24}/\S*|(?:'.self::FINAIS_DE_ENDERECO.')(?![\p{L}\d]))~iu',
             '~(?<![\w/])/(?:despesas|orgaos|fornecedores|graficos)\S*~iu',
             '/^\s*(?:#{1,6}|>|[-*•])\s+/mu',
-            '/\*+|`+|~~|__+|\|/u',
+            '/\*+|`+|~~|__+|\||[<>]/u',
             '/\s+/u',
-        ], ['', '$1', '', '', '', '', '', '', ' '], $texto);
+        ], ['', '$1', '', '', '', '', '', ' '], $texto);
 
-        return trim(DadosPessoais::esconder($texto));
-    }
-
-    /** Uma descrição como "Apoio a 12 compras" pode ser citada: o número é do nome, não da resposta. */
-    private function semNomes(string $texto, array $resultados): string
-    {
-        $nomes = [];
-        foreach ($resultados as $resultado) {
-            $dados = $resultado->dados;
-            array_walk_recursive($dados, function (mixed $valor, int|string $chave) use (&$nomes) {
-                if (is_string($valor) && in_array($chave, ['nome', 'descricao', 'orgao', 'fornecedor'], true) && mb_strlen($valor) > 3) {
-                    $nomes[] = $valor;
-                }
-            });
-        }
-
-        return str_ireplace($nomes, ' ', $texto);
-    }
-
-    /** @return list<string> Os números que uma consulta comprova. */
-    private function numerosDe(Resultado $resultado): array
-    {
-        $numeros = [];
-
-        $juntar = function (array $dados) use (&$juntar, &$numeros): void {
-            foreach ($dados as $chave => $valor) {
-                if (in_array($chave, self::TEXTOS, true)) {
-                    continue;
-                }
-                if (is_array($valor)) {
-                    // "as 5 maiores despesas": quantos itens vieram também é um número da consulta.
-                    if (array_is_list($valor)) {
-                        $numeros[] = 'n'.count($valor);
-                    }
-                    $juntar($valor);
-                } elseif (is_int($valor)) {
-                    $numeros[] = "n{$valor}";
-                } elseif (is_string($valor)) {
-                    array_push($numeros, ...$this->numeros($valor));
-                }
-            }
-        };
-        $juntar($resultado->dados);
-
-        foreach ($resultado->contexto['recortes'] as $recorte) {
-            foreach (array_filter([$recorte->min, $recorte->max], is_float(...)) as $valor) {
-                $numeros[] = self::reais($valor);
-            }
-        }
-
-        return array_values(array_unique($numeros));
-    }
-
-    /** @return list<string> Valores ("r150050", em centavos), percentuais ("p75") e contagens ("n2") escritos num texto. */
-    private function numeros(string $texto): array
-    {
-        $achar = fn (string $padrao) => collect(preg_match_all("/{$padrao}/iu", $texto, $m, PREG_SET_ORDER) ? $m : []);
-
-        $dinheiro = Collection::make([
-            ...$achar('R\$\s*'.self::NUMERO.self::ESCALA),
-            ...$achar(self::NUMERO.self::ESCALA.'\s*(?:de\s+)?reais\b'),
-            ...$achar(self::NUMERO.'\s*(mil|milhão|milhões|bilhão|bilhões)\b'),
-            ...$achar('(?<![\d.,])(\d[\d.]*,\d{2})(?!\d|\s*(?:%|por\s+cento))'),
-        ])->map(fn (array $m) => self::reais(self::valor($m[1]) * match (mb_strtolower($m[2] ?? '')) {
-            'mil' => 1e3,
-            'milhão', 'milhões' => 1e6,
-            'bilhão', 'bilhões' => 1e9,
-            default => 1,
-        }));
-
-        $percentuais = $achar(self::NUMERO.'\s*(?:%|por\s+cento)')->map(fn (array $m) => 'p'.self::valor($m[1]));
-
-        $contagens = $achar('(?<![\d.,])(\d[\d.]*)\s+(?:(?:maiores|menores|outras|primeiras|únicas)\s+)?(?:despesas?|gastos|compras|registros|lançamentos|pagamentos)\b')
-            ->map(fn (array $m) => 'n'.self::valor($m[1]));
-
-        $porExtenso = $achar('\b(duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+(?:(?:maiores|menores|outras|primeiras|únicas)\s+)?(?:despesas|compras)\b')
-            ->map(fn (array $m) => 'n'.(array_search(mb_strtolower($m[1]), ['duas', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze'], true) + 2));
-
-        return $dinheiro->merge($percentuais)->merge($contagens)->merge($porExtenso)->unique()->values()->all();
-    }
-
-    /**
-     * No empate vale a última consulta, que costuma ser a definitiva.
-     *
-     * @param  list<string>  $citados
-     * @param  non-empty-list<Resultado>  $resultados
-     * @param  list<list<string>>  $permitidos
-     */
-    private function maisCitado(array $citados, array $resultados, array $permitidos): Resultado
-    {
-        $pontos = array_map(fn (array $numeros) => count(array_intersect($citados, $numeros)), $permitidos);
-
-        return $resultados[max(array_keys($pontos, max($pontos), true))];
-    }
-
-    private static function valor(string $escrito): float
-    {
-        return (float) str_replace(['.', ','], ['', '.'], $escrito);
-    }
-
-    private static function reais(float $valor): string
-    {
-        return 'r'.number_format($valor * 100, 0, '', '');
+        return Str::trim(DadosPessoais::esconder($texto));
     }
 }
