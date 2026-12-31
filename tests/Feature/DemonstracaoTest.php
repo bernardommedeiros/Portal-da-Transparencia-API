@@ -35,7 +35,7 @@ it('não põe recibo em despesa cadastrada ou editada por um gestor', function (
     comoGestor();
     $ficticio = Fornecedor::firstOrFail();
     $nova = Despesa::factory()->for($ficticio)->create();
-    $editada = Despesa::findOrFail(1);
+    $editada = Despesa::orderBy('id')->firstOrFail();
     $editada->update(['descricao' => 'Corrigida']);
     $deFora = Despesa::withoutEvents(fn () => Despesa::factory()->create());
 
