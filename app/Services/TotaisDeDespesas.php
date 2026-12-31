@@ -39,7 +39,7 @@ class TotaisDeDespesas
             ->orderBy($chave)
             ->get()
             ->toBase()
-            ->map(fn (Despesa $linha) => ['quem' => $linha->getRelation($relacao), ...$this->numeros($linha)]);
+            ->map(fn (Despesa $linha) => ['quem' => $relacao === 'orgao' ? $linha->orgao : $linha->fornecedor, ...$this->numeros($linha)]);
     }
 
     /**
@@ -57,7 +57,7 @@ class TotaisDeDespesas
             ->orderBy('mes')
             ->toBase()
             ->get()
-            ->map(fn (object $linha) => ['mes' => $linha->mes, ...$this->numeros($linha)]);
+            ->map(fn (object $linha) => ['mes' => (string) $linha->mes, ...$this->numeros($linha)]);
     }
 
     /**
@@ -79,6 +79,6 @@ class TotaisDeDespesas
      */
     private function numeros(object $linha): array
     {
-        return ['total' => (float) $linha->total, 'quantidade' => (int) $linha->quantidade];
+        return ['total' => round((float) $linha->total, 2), 'quantidade' => (int) $linha->quantidade];
     }
 }

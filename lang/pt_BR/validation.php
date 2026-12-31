@@ -17,6 +17,7 @@ return [
     'integer' => 'O campo :attribute deve ser um número inteiro.',
     'max' => [
         'file' => 'O arquivo deve ter no máximo 5 MB.',
+        'present' => 'O campo :attribute é obrigatório.',
         'numeric' => 'O campo :attribute deve ser no máximo :max.',
         'string' => 'O campo :attribute deve ter no máximo :max caracteres.',
     ],
