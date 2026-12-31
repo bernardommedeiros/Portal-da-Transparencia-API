@@ -104,7 +104,7 @@ No projeto do app na Vercel, defina `VITE_API_URL` com o endereço da API mais `
 
 Para desligar, volte `ASSISTENTE_ATIVO` para `false` e publique: o app esconde a entrada.
 
-No plano grátis, o Google pode usar e revisar o texto das perguntas. O pago não usa para melhorar produtos. Os limites padrão (14 chamadas por minuto e 480 por dia) ficam abaixo dos do plano grátis do modelo; confira os da sua conta e ajuste `ASSISTENTE_CHAMADAS_MINUTO` e `ASSISTENTE_CHAMADAS_DIA`.
+No plano grátis, o Google pode usar e revisar o texto das perguntas. O pago não usa para melhorar produtos. Os limites padrão (14 chamadas por minuto e 480 por dia) ficam abaixo dos do plano grátis do modelo; confira os da sua conta e ajuste `ASSISTENTE_CHAMADAS_MINUTO` e `ASSISTENTE_CHAMADAS_DIA`. Cada visitante gasta no máximo 9 por minuto e 60 por dia; os nomes são `ASSISTENTE_VISITANTE_CHAMADAS_MINUTO` e `ASSISTENTE_VISITANTE_CHAMADAS_DIA`.
 
 Se o assistente responder só "não conseguiu responder agora", procure `assistente` no log. O campo `erro` traz o motivo, como `InvalidApiKeyException` (chave recusada) ou `RateLimitedException` (limite do Google).
 

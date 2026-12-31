@@ -156,11 +156,11 @@ Erros trazem sempre `message` em português. Órgãos e fornecedores com despesa
 
 Para ligar, preencha `ASSISTENTE_ATIVO=true` e `GEMINI_API_KEY` no `.env`. Sem um dos dois, `POST /assistente/perguntas` responde `404`. O formato das respostas está em [`tests/Fixtures/assistente.json`](tests/Fixtures/assistente.json), igual no repositório do app.
 
-- **Os números vêm do banco.** A IA escolhe entre cinco consultas prontas e escreve o texto. O quadro, o link e as sugestões são do servidor. Se o texto citar um valor, um percentual ou uma quantidade de despesas que não está nas consultas, uma frase pronta entra no lugar.
+- **Os números vêm do banco.** A IA escolhe entre cinco consultas prontas e escreve o texto. O quadro, o link e as sugestões são do servidor. Uma frase pronta entra no lugar do texto se ele citar um número ou um mês que não está nas consultas, escrever por extenso algo que não dá para conferir ("cinco milhões", "o dobro") ou der a um órgão o valor de outro. Nas comparações, a frase é sempre a pronta.
 - **Sempre como visitante.** O token é ignorado. CPF, e-mail e telefone são retirados da pergunta, dos nomes e das descrições antes de chegar à IA.
 - **Sem histórico.** O app devolve só o `contexto`, com os filtros da última resposta, e o servidor confere cada um.
-- **Limites.** 8 perguntas por minuto e 60 por dia para cada visitante; 14 chamadas por minuto e 480 por dia ao Gemini; duas conversas ao mesmo tempo; 25 segundos por pergunta. Todos mudam por variável de ambiente, em `config/assistente.php`.
-- **Perguntas sugeridas.** Cinco textos exatos, em `PerguntasSugeridas`, são respondidos direto do banco, sem IA nem cota.
+- **Limites.** Cada visitante tem 8 perguntas por minuto e 60 por dia, provoca até 9 chamadas à IA por minuto e 60 por dia e faz uma pergunta de cada vez. No IPv6, visitante é o bloco /64, e cada /48 tem quatro vezes esses números. O portal todo faz 14 chamadas por minuto e 480 por dia ao Gemini, em duas conversas ao mesmo tempo, com 25 segundos por pergunta. Todos mudam por variável de ambiente, em `config/assistente.php`.
+- **Perguntas sugeridas.** Cinco textos exatos, em `PerguntasSugeridas`, são respondidos direto do banco, sem IA nem cota de chamadas. Contam só como pergunta do visitante.
 - **Erros.** Trazem também `codigo`: `limite_visitante`, `limite_visitante_dia`, `cota_minuto`, `cota_dia`, `ocupado` ou `indisponivel`.
 - **Log.** Guarda ferramentas, tempo, número de chamadas e resultado. Nunca a pergunta, os filtros nem o endereço de quem perguntou.
 
