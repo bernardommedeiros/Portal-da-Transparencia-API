@@ -7,13 +7,14 @@ API REST em Laravel para consulta e gestão de despesas públicas. É o backend 
 - **Consulta pública:** órgãos, fornecedores, despesas, comprovantes e totais, sem login.
 - **Gestão autenticada:** criação, edição e exclusão exigem token (Laravel Sanctum).
 - **CPF e CNPJ:** validação dos dígitos verificadores, incluindo o CNPJ alfanumérico.
+- **Dados pessoais:** sem login, o CPF de um fornecedor aparece como `***.456.789-**` e não é encontrado pela busca. O CNPJ é sempre público.
 - **Comprovantes:** PDF, JPG ou PNG de até 5 MB, com o tipo conferido pelo conteúdo do arquivo. As fotos são publicadas sem localização nem dados do aparelho.
 - **Auditoria:** quem criou, editou ou excluiu cada registro, e o que mudou.
 - **Documentação:** OpenAPI gerada do código e navegável com Scalar em `/docs/api` (especificação JSON em `/docs/api.json`).
 
 **Stack:** PHP 8.3, Laravel 13, PostgreSQL 16, Pest, Larastan, Docker e GitHub Actions.
 
-> Os dados de demonstração são fictícios.
+> Os dados de demonstração são fictícios, e os comprovantes que vêm com eles são recibos de exemplo, sem valor fiscal.
 
 ## Como rodar
 
@@ -65,6 +66,8 @@ php artisan db:seed
 composer dev
 ```
 
+O `db:seed` cria o gestor, 120 despesas e comprovantes de exemplo. Se o banco já tinha as despesas de demonstração sem comprovante, rode `php artisan demo:comprovantes`: ele só completa as que ninguém editou.
+
 Para escolher a senha do gestor, defina `ADMIN_PASSWORD` no `.env` antes do `db:seed`. Para criar outro gestor ou redefinir uma senha esquecida:
 
 ```bash
@@ -99,7 +102,7 @@ Os testes usam SQLite em memória. No CI, rodam em PostgreSQL, e a imagem de pro
 | `app/Services/Comprovantes.php` | Envio, troca e exclusão de arquivos, sempre em acordo com o banco. |
 | `app/Models/Concerns` | `Pesquisavel` (busca) e `Auditavel` (histórico), usados pelos modelos. |
 | `app/Exceptions/RespostasDeErro.php` | Todas as mensagens de erro, em português. |
-| `app/Support` | Regras puras: documentos, textos e metadados de imagem. |
+| `app/Support` | Regras sem banco nem rota: documentos, textos, metadados de imagem, recibo de exemplo e quem tem login. |
 
 ## Endpoints
 
@@ -132,7 +135,7 @@ Todos sob `/api`. 🔒 exige o header `Authorization: Bearer <token>`. Os detalh
 
 A lista paginada e os quatro totais aceitam `search`, `orgao_id`, `fornecedor_id`, `valor_min`, `valor_max`, `data_inicio`, `data_fim` (`AAAA-MM-DD`) e `comprovante` (`sim` ou `nao`). Os totais trazem `total` e `quantidade`.
 
-`search` não diferencia acentos nem maiúsculas e exige todas as palavras, em qualquer ordem. Nas despesas, procura na descrição, no órgão e no nome ou documento do fornecedor. Só as dez primeiras palavras contam.
+`search` não diferencia acentos nem maiúsculas e exige todas as palavras, em qualquer ordem. Nas despesas, procura na descrição, no órgão e no nome ou documento do fornecedor. O CPF só entra na busca de quem tem login. Só as dez primeiras palavras contam.
 
 ### Regras
 

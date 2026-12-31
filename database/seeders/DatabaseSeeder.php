@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\ComprovantesDeExemplo;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
+use Throwable;
 
 class DatabaseSeeder extends Seeder
 {
@@ -12,6 +14,18 @@ class DatabaseSeeder extends Seeder
     {
         $this->criarGestor();
         $this->call(DemoSeeder::class);
+        $this->criarComprovantes();
+    }
+
+    /** Um armazenamento mal configurado não pode impedir a API de iniciar. */
+    private function criarComprovantes(): void
+    {
+        try {
+            app(ComprovantesDeExemplo::class)->criar();
+        } catch (Throwable $e) {
+            report($e);
+            $this->command?->warn('Os comprovantes de exemplo não foram criados. Depois de corrigir, rode: php artisan demo:comprovantes');
+        }
     }
 
     private function criarGestor(): void
