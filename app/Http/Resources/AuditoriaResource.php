@@ -18,7 +18,7 @@ class AuditoriaResource extends JsonResource
             'registro_id' => $this->registro_id,
             'antes' => $this->antes,
             'depois' => $this->depois,
-            /** @var string|null Nulo quando a alteração veio de um comando do servidor. */
+            /** Nulo quando a alteração veio de um comando do servidor. */
             'usuario' => $this->user?->name,
             'created_at' => $this->created_at,
         ];
