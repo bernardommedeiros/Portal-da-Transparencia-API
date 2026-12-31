@@ -57,6 +57,7 @@ A API responde em `http://localhost:8080/api/orgaos`. O gestor do ensaio é `ges
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `false`, a menos que a aba *Credentials* indique *path-style* |
 | `CRIAR_DADOS_DEMO` | `true` só na primeira vez; cria também os comprovantes de exemplo no bucket |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` 🔑 | Acesso do gestor, com uma senha forte |
+| `ASSISTENTE_ATIVO`, `GEMINI_API_KEY` 🔑 | Opcionais. Veja [Assistente](#assistente) |
 
 🔑 é secreta: fica só no painel, nunca no repositório. A lista completa, com as opcionais, está em [`.env.producao.example`](../.env.producao.example).
 
@@ -93,6 +94,19 @@ Ele não toca em despesa cadastrada ou editada por um gestor, e pode ser repetid
 Sem essa variável, a API aceita qualquer endereço, como no desenvolvimento.
 
 No projeto do app na Vercel, defina `VITE_API_URL` com o endereço da API mais `/api`, também para o ambiente *Preview*, e publique o app de novo. Para o Android, faça o mesmo no `.env` antes de gerar o aplicativo.
+
+## Assistente
+
+1. Crie a chave no [Google AI Studio](https://aistudio.google.com/) e grave-a como `GEMINI_API_KEY`, só no painel.
+2. Mude `ASSISTENTE_ATIVO` para `true` e publique de novo.
+3. Confira se `curl $API/api/assistente` responde `{"ativo":true}`.
+4. Faça uma pergunta que não seja das sugeridas, porque elas não usam a IA.
+
+Para desligar, volte `ASSISTENTE_ATIVO` para `false` e publique: o app esconde a entrada.
+
+No plano grátis, o Google pode usar e revisar o texto das perguntas. O pago não usa para melhorar produtos. Os limites padrão (14 chamadas por minuto e 480 por dia) ficam abaixo dos do plano grátis do modelo; confira os da sua conta e ajuste `ASSISTENTE_CHAMADAS_MINUTO` e `ASSISTENTE_CHAMADAS_DIA`.
+
+Se o assistente responder só "não conseguiu responder agora", procure `assistente` no log. O campo `erro` traz o motivo, como `InvalidApiKeyException` (chave recusada) ou `RateLimitedException` (limite do Google).
 
 ## Conferências depois de publicar
 
