@@ -23,7 +23,14 @@ class DefinirGestor extends Command
 
         $validacao = Validator::make(['email' => $email, 'password' => $senha], [
             'email' => ['email', 'max:255'],
-            'password' => ['min:'.User::SENHA_MINIMA, 'max:72'],
+            'password' => [
+                'min:'.User::SENHA_MINIMA, 'max:72',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && strlen($value) > 72) {
+                        $fail('A senha não pode passar de 72 bytes.');
+                    }
+                },
+            ],
         ]);
 
         if ($validacao->fails()) {

@@ -28,6 +28,9 @@ it('recusa credenciais incorretas', function () {
     $this->postJson('/api/login', ['email' => $user->email, 'password' => 'errada'])
         ->assertUnauthorized()
         ->assertJsonPath('message', 'Credenciais incorretas.');
+    $this->postJson('/api/login', ['email' => ['a@example.com'], 'password' => 'errada'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrorFor('email');
 });
 
 it('recusa token expirado', function () {
@@ -107,6 +110,10 @@ it('troca a senha e encerra só as outras sessões', function () {
         ->assertUnprocessable()->assertJsonPath('message', 'A senha atual está incorreta.');
     $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => 'curta'])
         ->assertUnprocessable()->assertJsonValidationErrorFor('password');
+    $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => 'senha-antiga'])
+        ->assertUnprocessable()->assertJsonValidationErrorFor('password');
+    $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => str_repeat('é', 40)])
+        ->assertUnprocessable()->assertJsonValidationErrorFor('password');
     $this->withToken($atual)->putJson('/api/me/senha', ['current_password' => 'senha-antiga', 'password' => 'senha-nova-1'])
         ->assertNoContent();
 
@@ -115,6 +122,20 @@ it('troca a senha e encerra só as outras sessões', function () {
     $this->withToken($atual)->getJson('/api/me')->assertOk();
     $this->postJson('/api/login', ['email' => $user->email, 'password' => 'senha-antiga'])->assertUnauthorized();
     $this->postJson('/api/login', ['email' => $user->email, 'password' => 'senha-nova-1'])->assertOk();
+});
+
+it('limita tentativas de troca de senha', function () {
+    $user = User::factory()->create(['password' => 'senha-antiga']);
+    $token = $user->createToken('app')->plainTextToken;
+
+    foreach (range(1, 5) as $_) {
+        $this->withToken($token)->putJson('/api/me/senha', ['current_password' => 'errada', 'password' => 'senha-nova-1'])
+            ->assertUnprocessable();
+    }
+
+    $this->withToken($token)->putJson('/api/me/senha', ['current_password' => 'errada', 'password' => 'senha-nova-1'])
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After');
 });
 
 it('cria o gestor pelo terminal e depois redefine a senha', function () {

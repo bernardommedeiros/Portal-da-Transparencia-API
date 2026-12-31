@@ -12,11 +12,9 @@ class CabecalhosDeSeguranca
     {
         $response = $next($request);
 
-        $response->headers->add([
-            'X-Content-Type-Options' => 'nosniff',
-            'X-Frame-Options' => 'DENY',
-            'Referrer-Policy' => 'no-referrer',
-        ]);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('X-Frame-Options', 'DENY');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
 
         if ($request->is('api/*')) {
             // A API só devolve dados e arquivos: nada nela precisa carregar script, estilo ou imagem.

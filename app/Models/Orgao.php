@@ -34,7 +34,16 @@ class Orgao extends Model
     protected static function booted(): void
     {
         static::saving(function (Orgao $orgao) {
-            $orgao->cor ??= self::menosUsado(range(1, self::CORES), self::query()->pluck('cor')->all());
+            if ($orgao->cor === null) {
+                $contagem = self::query()
+                    ->whereNotNull('cor')
+                    ->selectRaw('cor, COUNT(*) as total')
+                    ->groupBy('cor')
+                    ->pluck('total', 'cor')
+                    ->map(fn ($total) => (int) $total)
+                    ->all();
+                $orgao->cor = self::menosUsadoPorContagem(range(1, self::CORES), $contagem);
+            }
 
             if ($orgao->motivo === null || $orgao->isDirty('cor')) {
                 $orgao->sortearMotivo();
@@ -45,20 +54,20 @@ class Orgao extends Model
     /** Sorteia uma forma livre nesta cor. Só repete quando as oito já estão em uso. */
     private function sortearMotivo(): void
     {
-        $usados = self::query()->whereKeyNot($this->id ?? 0)->where('cor', $this->cor)->pluck('motivo')->all();
+        $usados = self::query()->whereKeyNot($this->id ?? 0)->where('cor', $this->cor)->whereNotNull('motivo')->pluck('motivo')->all();
 
         if ($this->motivo === null || in_array($this->motivo, $usados, true)) {
-            $this->motivo = self::menosUsado(range(0, self::MOTIVOS - 1), $usados);
+            $this->motivo = self::menosUsadoPorContagem(range(0, self::MOTIVOS - 1), array_count_values($usados));
         }
     }
 
     /**
      * @param  list<int>  $opcoes
-     * @param  list<int>  $usados
+     * @param  array<int, int>  $contagem
      */
-    private static function menosUsado(array $opcoes, array $usados): int
+    private static function menosUsadoPorContagem(array $opcoes, array $contagem): int
     {
-        $usos = array_replace(array_fill_keys($opcoes, 0), array_count_values($usados));
+        $usos = array_replace(array_fill_keys($opcoes, 0), $contagem);
 
         return Arr::random(array_keys($usos, min($usos), true));
     }

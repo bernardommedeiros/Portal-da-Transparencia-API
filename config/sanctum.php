@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => (int) env('SANCTUM_EXPIRATION', 480),
+    'expiration' => is_numeric($exp = env('SANCTUM_EXPIRATION')) && (int) $exp >= 0 ? (int) $exp : 480,
 
     /*
     |--------------------------------------------------------------------------

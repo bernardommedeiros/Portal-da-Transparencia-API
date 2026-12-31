@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -26,6 +28,18 @@ class AppServiceProvider extends ServiceProvider
 
         // A documentação é pública, como a consulta.
         Gate::define('viewApiDocs', fn (?User $user) => true);
+
+        // Limita tentativas de login por IP e por e-mail para conter força bruta distribuída.
+        RateLimiter::for('login', function (Request $request) {
+            $rawEmail = $request->input('email');
+            $email = is_string($rawEmail) ? mb_strtolower($rawEmail) : '';
+            $limites = [Limit::perMinute(5)->by('login-ip:'.$request->ip())];
+            if ($email !== '') {
+                $limites[] = Limit::perMinute(5)->by('login-email:'.hash('sha256', $email));
+            }
+
+            return $limites;
+        });
 
         // Atrás de um proxy, sem isto todos os visitantes dividiriam o mesmo limite de requisições.
         if ($proxies = config('app.trusted_proxies')) {

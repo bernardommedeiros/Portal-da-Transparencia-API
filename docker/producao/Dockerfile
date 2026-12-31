@@ -24,7 +24,10 @@ ENV APP_NAME="Portal da Transparência API" \
     PHP_OPCACHE_MEMORY_CONSUMPTION=128 \
     PHP_MEMORY_LIMIT=128M \
     PHP_UPLOAD_MAX_FILE_SIZE=6M \
-    PHP_POST_MAX_SIZE=8M
+    PHP_POST_MAX_SIZE=8M \
+    PHP_DISPLAY_ERRORS=0 \
+    PHP_DISPLAY_STARTUP_ERRORS=0 \
+    PHP_EXPOSE_PHP=0
 
 COPY docker/producao/Caddyfile /etc/frankenphp/Caddyfile
 COPY --from=dependencias /var/www/html .

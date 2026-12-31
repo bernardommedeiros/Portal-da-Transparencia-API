@@ -11,7 +11,7 @@ class ListaDespesaRequest extends PaginacaoRequest
     {
         return [
             ...parent::rules(),
-            ...(new FiltroDespesaRequest)->rules(),
+            ...FiltroDespesaRequest::regrasPara($this),
             'ordem' => ['nullable', Rule::in(Despesa::ORDENS)],
         ];
     }
